@@ -1,14 +1,14 @@
 {
   "name": "nahida-heartflow",
   "displayName": "纳西妲 · 心流 (Nahida Heartflow)",
-  "description": "受花神诞祭启发的浅薄荷草元素心流主题，搭配随 AI 思考、翻书、使用道具与起草状态实时切换动作的纳西妲侧边栏互动面板。",
-  "version": "1.0.0",
+  "description": "受花神诞祭启发的浅薄荷草元素心流主题，搭配随 AI 思考、翻书、使用道具、起草与派遣子代理（兰那罗与须弥六大学派）状态实时切换动作的纳西妲侧边栏互动面板。",
+  "version": "1.1.0",
   "homepage": "https://github.com/JoeXuan123/antigravity-theme-nahida",
   "repository": "https://github.com/JoeXuan123/antigravity-theme-nahida",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "帮我分析一下当前工作区的代码结构",
-    "写一段测试脚本并运行验证",
+    "派一个研究子代理调研当前项目的核心模块",
     "总结这份文档的核心要点并整理成笔记"
   ]
 }

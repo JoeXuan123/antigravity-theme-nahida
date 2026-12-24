@@ -14,21 +14,22 @@
   - 完整支持 `@media (prefers-reduced-motion: reduce)` 减少动态效果偏好。
 
 ### 2. 侧边栏 AI 状态互动面板（`纳西妲 · 心流陪伴`）
-- 内置 **5 套统一绘本画风立绘**（`idle` / `thinking` / `reading` / `tool` / `writing`），在面板内做无缝淡入切换。
+- 内置 **6 套统一绘本画风立绘**（`idle` / `thinking` / `reading` / `tool` / `writing` / `delegate`），在面板内做无缝淡入切换。
 - 通过全局生命周期 **Hooks**（`hooks.json`）与对话日志校准，实时跟随当前对话的 AI 状态切换动作：
 
 | AI 当前状态 | 触发事件 / 工具类型 | 纳西妲动作 |
 | :--- | :--- | :--- |
 | 思考规划 | `PreInvocation` / `PostToolUse` | ✨ 思考推演 |
 | 查阅资料 | 读文件、搜索、查看资源等工具 | 📖 翻阅典籍 |
-| 执行工具 | 运行命令、调用通用工具 / 子任务等 | 🔮 摆弄道具 |
+| 执行工具 | 运行命令、调用通用工具等 | 🔮 摆弄道具 |
 | 编写起草 | 写文件、修改代码、更新步骤等工具 | ✒️ 运笔起草 |
-| 待机休整 | `SessionStart` / `Stop` / 本轮结束 | 🌿 心流宁静 |
+| **派遣子代理** | `invoke_subagent` / `run_workflow` / `swarm` / 后台子任务运行中 | 🌱 **派遣兰那罗与须弥六大学派**（按子代理角色自动播报知论/因论/妙论/素论/明论/生论派学者与兰那罗） |
+| 待机休整 | `SessionStart` / `Stop`（全部任务结束） | 🌿 心流宁静 |
 
 - **全对话便捷入口**：
   - 每个新对话开启时通过 `SessionStart` 自动附带一行零上下文消耗的一键开关链接；
   - 支持在任意对话输入 `/nahida` 或说「打开纳西妲」直接唤出面板；
-  - 面板底部自带 5 个动作手动预览按钮与「自动跟随」开关，并按对话 ID 隔离多对话状态。
+  - 面板底部自带 6 个动作手动预览按钮与「自动跟随」开关，并按对话 ID 隔离多对话状态。
 
 ---
 
@@ -111,7 +112,7 @@ git -C "$env:USERPROFILE\.gemini\config\plugins\nahida-heartflow" pull --ff-only
 ├── hooks/
 │   ├── run_hook.cmd                   # Windows 钩子启动器
 │   ├── run_hook.sh                    # macOS / Ubuntu 钩子启动器
-│   └── update_state.mjs               # AI 状态映射与持久化脚本
+│   └── update_state.mjs               # AI 状态与六大学派派遣映射脚本
 ├── sidecars/
 │   └── nahida_companion/              # 侧边栏互动面板服务端与前端
 │       ├── sidecar.json
@@ -120,7 +121,7 @@ git -C "$env:USERPROFILE\.gemini\config\plugins\nahida-heartflow" pull --ff-only
 │       ├── index.html
 │       ├── styles.css
 │       ├── app.js
-│       └── assets/                    # 5 套动作立绘（WebP）
+│       └── assets/                    # 6 套动作立绘（WebP）
 ├── skills/
 │   └── nahida/SKILL.md                # /nahida 快捷唤出技能
 └── rules/
