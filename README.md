@@ -32,15 +32,58 @@
 
 ---
 
-## 📦 安装方式（Windows · Antigravity App）
+## 📦 安装方式（Windows / macOS / Ubuntu）
 
-将本仓库克隆到 Antigravity 的全局插件目录 `~/.gemini/config/plugins/` 下即可：
+插件已内置跨平台钩子启动器（Windows 自动走 `hooks/run_hook.cmd`，macOS / Ubuntu 自动走 `hooks/run_hook.sh`），克隆到全局插件目录 `~/.gemini/config/plugins/nahida-heartflow` 后即可开箱使用，无需修改配置。
+
+### Windows（PowerShell）
 
 ```powershell
+New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.gemini\config\plugins" | Out-Null
 git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git "$env:USERPROFILE\.gemini\config\plugins\nahida-heartflow"
 ```
 
-### 启用步骤
+### macOS（Terminal / zsh）
+
+```bash
+mkdir -p ~/.gemini/config/plugins
+git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git ~/.gemini/config/plugins/nahida-heartflow
+chmod +x ~/.gemini/config/plugins/nahida-heartflow/hooks/run_hook.sh
+```
+
+> 若系统未安装 `node`，`run_hook.sh` 会自动检测 Homebrew（`/opt/homebrew/bin/node`、`/usr/local/bin/node`）以及 `/Applications/Antigravity.app` 内置的 Electron Node 运行时；如将 Antigravity 安装在自定义路径，建议通过 `brew install node` 安装 Node.js（≥ 18）。
+
+### Ubuntu / Linux（Bash）
+
+```bash
+mkdir -p ~/.gemini/config/plugins
+git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git ~/.gemini/config/plugins/nahida-heartflow
+chmod +x ~/.gemini/config/plugins/nahida-heartflow/hooks/run_hook.sh
+```
+
+> 若系统未预装 `git` 或 `node`（推荐 Node.js ≥ 18），可先执行：
+> ```bash
+> sudo apt update && sudo apt install -y git nodejs
+> ```
+> `run_hook.sh` 也会在找不到系统 `node` 时自动回退检测 `/usr/share/antigravity/antigravity`、`/opt/Antigravity/antigravity` 等内置运行时。
+
+### 更新插件
+
+已安装后如需拉取最新版，在对应目录执行：
+
+```bash
+# macOS / Ubuntu
+git -C ~/.gemini/config/plugins/nahida-heartflow pull --ff-only
+```
+
+```powershell
+# Windows (PowerShell)
+git -C "$env:USERPROFILE\.gemini\config\plugins\nahida-heartflow" pull --ff-only
+```
+
+---
+
+## 🚀 启用步骤
 
 1. **刷新或重启 Antigravity App**（若插件列表或侧边栏尚未刷新缓存）。
 2. **应用浅色主题**：打开左侧 **Plugins → Installed → 纳西妲 · 心流 (Nahida Heartflow)**，在 **Themes** 中点击 **Nahida Heartflow** 的 **Apply**（随时可在 **Settings → Appearance → Preset** 切回 `Default`）。
@@ -48,9 +91,7 @@ git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git "$env:USERP
    - 展开窗口右上角右侧边栏，点击顶部 **+** 选择 **纳西妲**；
    - 或在任意本地对话中输入 `/nahida` 点击返回的面板胶囊。
 
-> **说明**：
-> - 当前 `hooks/run_hook.cmd` 针对 Windows 编写，优先调用系统 `node`，若未安装则自动复用 Antigravity 内置 Node 运行时（`ELECTRON_RUN_AS_NODE=1`）。在 macOS / Linux 上使用可将 `hooks.json` 中的命令替换为对应的 shell 包装脚本直接执行 `node hooks/update_state.mjs`。
-> - 浅色主题与动态壁纸属于桌面客户端外观，在所有对话界面中均生效；右侧实时状态联动面板依赖本地 Hooks 与本地 Sidecar，适用于本机对话及 Remote Control 会话，不支持云端隔离沙箱（Remote Agents）事件监听。
+> **跨端范围说明**：浅色主题与动态壁纸属于桌面客户端外观，在所有对话界面中均生效；右侧实时状态联动面板依赖本地 Hooks 与本地 Sidecar，适用于本机对话及 Remote Control 会话，不支持云端隔离沙箱（Remote Agents）事件监听。
 
 ---
 
@@ -59,7 +100,7 @@ git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git "$env:USERP
 ```text
 .
 ├── plugin.json                        # 插件清单
-├── hooks.json                         # 生命周期钩子配置
+├── hooks.json                         # 跨平台生命周期钩子配置
 ├── themes/
 │   └── nahida-heartflow.json          # 浅色主题配色、语法高亮与壁纸映射
 ├── assets/
@@ -69,6 +110,7 @@ git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git "$env:USERP
 │   └── chat-column-aura.svg           # 阅读列边缘流光
 ├── hooks/
 │   ├── run_hook.cmd                   # Windows 钩子启动器
+│   ├── run_hook.sh                    # macOS / Ubuntu 钩子启动器
 │   └── update_state.mjs               # AI 状态映射与持久化脚本
 ├── sidecars/
 │   └── nahida_companion/              # 侧边栏互动面板服务端与前端

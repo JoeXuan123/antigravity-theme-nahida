@@ -3,14 +3,14 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "hooks\\run_hook.cmd",
+        "command": "hooks\\run_hook.cmd || sh hooks/run_hook.sh",
         "timeout": 5
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "hooks\\run_hook.cmd",
+        "command": "hooks\\run_hook.cmd || sh hooks/run_hook.sh",
         "timeout": 5
       }
     ],
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks\\run_hook.cmd",
+            "command": "hooks\\run_hook.cmd || sh hooks/run_hook.sh",
             "timeout": 5
           }
         ]
@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks\\run_hook.cmd",
+            "command": "hooks\\run_hook.cmd || sh hooks/run_hook.sh",
             "timeout": 5
           }
         ]
@@ -41,7 +41,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "hooks\\run_hook.cmd",
+        "command": "hooks\\run_hook.cmd || sh hooks/run_hook.sh",
         "timeout": 5
       }
     ]
