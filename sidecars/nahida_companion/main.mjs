@@ -9,7 +9,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = join(__dirname, 'assets');
 const STATE_DIR = join(homedir(), '.gemini', 'antigravity', 'nahida_companion_state');
 
-const POSES = ['idle', 'thinking', 'reading', 'tool', 'writing'];
+const POSES = ['idle', 'thinking', 'reading', 'tool', 'writing', 'delegate'];
+
+const DELEGATE_TOOLS = new Set([
+  'invoke_subagent', 'define_subagent', 'run_workflow', 'swarm', 'send_message',
+]);
 
 const READ_TOOLS = new Set([
   'read_file', 'view_file', 'view_file_outline', 'view_code_item',
@@ -49,6 +53,17 @@ function classifyToolName(rawName, args) {
     }
   }
   const lower = name.toLowerCase();
+  if (DELEGATE_TOOLS.has(lower)) {
+    const role = String(args?.Role || args?.role || args?.TypeName || '').replace(/^"|"$/g, '').trim();
+    const labelSuffix = role ? ` → ${role.slice(0, 26)}` : '';
+    return {
+      pose: 'delegate',
+      label: '派遣协助中',
+      detail: `派遣 兰那罗 & 须弥学派学者${labelSuffix}`,
+      quote: '去吧，兰那罗和须弥的学者们！把好消息一起带回来哦～',
+      toolName: display,
+    };
+  }
   if (WRITE_TOOLS.has(lower) || /^(write|edit|create|save|patch|append|update_steps|update_focus|replace_|multi_replace|generate_)/.test(lower)) {
     return {
       pose: 'writing',

@@ -27,6 +27,10 @@ body[data-pose="writing"] {
   --accent: #1F784B;
   --halo-color: rgba(196, 238, 126, 0.46);
 }
+body[data-pose="delegate"] {
+  --accent: #14854E;
+  --halo-color: rgba(98, 240, 152, 0.54);
+}
 
 * {
   box-sizing: border-box;
@@ -261,7 +265,8 @@ body:not([data-pose="idle"]) .state-dot {
   will-change: transform;
 }
 
-body[data-pose="tool"] .sprite-frame {
+body[data-pose="tool"] .sprite-frame,
+body[data-pose="delegate"] .sprite-frame {
   animation-duration: 3.8s;
 }
 
@@ -342,8 +347,8 @@ body[data-pose="thinking"] .sprite-frame {
 /* Pose Preview Buttons */
 .controls-bar {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .pose-btn {
@@ -482,6 +487,7 @@ body[data-pose="thinking"] .sprite-frame {
 
 @media (max-width: 330px) {
   .panel-shell { padding: 8px; gap: 8px; }
+  .controls-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pose-btn { padding: 6px 2px; font-size: 10.5px; }
   .auto-chip { padding: 4px 8px; font-size: 10.5px; }
 }

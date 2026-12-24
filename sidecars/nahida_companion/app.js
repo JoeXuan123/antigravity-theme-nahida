@@ -35,6 +35,13 @@
       quote: '把想法整理成清晰的脉络，认真记下来吧～',
       icon: '✒️',
     },
+    delegate: {
+      label: '派遣协助中',
+      tabTitle: '纳西妲 · 派遣中',
+      detail: '派遣兰那罗与须弥六大学派学者',
+      quote: '去吧，兰那罗和须弥的学者们！把好消息一起带回来哦～',
+      icon: '🌱',
+    },
   };
 
   const params = new URLSearchParams(window.location.search);

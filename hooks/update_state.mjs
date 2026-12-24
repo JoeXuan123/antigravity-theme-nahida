@@ -20,18 +20,113 @@ const THINK_TOOLS = new Set([
   'update_focus',
 ]);
 
+const DELEGATE_TOOLS = new Set([
+  'invoke_subagent', 'define_subagent', 'run_workflow', 'swarm', 'send_message',
+]);
+
+function pickDarshanSquad(rawName, args) {
+  const lowerTool = rawName.toLowerCase();
+  const typeName = String(args?.TypeName || args?.typeName || '').trim();
+  const role = String(args?.Role || args?.role || args?.Description || args?.name || '').trim();
+  const text = `${typeName} ${role}`.toLowerCase();
+
+  if (lowerTool === 'swarm' || lowerTool === 'run_workflow') {
+    const taskLabel = role ? ` → ${role.slice(0, 28)}` : '';
+    return {
+      squad: '兰那罗小队 & 六大学派贤者',
+      detail: `统筹派遣 兰那罗与六大学派${taskLabel}`,
+      quote: '大家分工合作吧！兰那罗和各大学派的贤者们已经出发啦～',
+    };
+  }
+
+  if (typeName === 'browser') {
+    const target = role || '网页探索';
+    return {
+      squad: '因论派学者 · 兰罗摩',
+      detail: `派遣 因论派学者 & 兰那罗 → ${target.slice(0, 26)}`,
+      quote: '因论派与兰那罗去外面的世界替你看看情况，很快就有回音啦～',
+    };
+  }
+
+  if (typeName === 'image-generator') {
+    const target = role || '绘景创作';
+    return {
+      squad: '妙论派工匠 · 兰帕卡提',
+      detail: `派遣 妙论派工匠 & 兰那罗 → ${target.slice(0, 26)}`,
+      quote: '妙论派的巧思加上兰那罗的画笔，一定能做出很漂亮的作品哦！',
+    };
+  }
+
+  if (typeName === 'research' || /research|search|audit|survey|analy|doc|read|调研|分析|检索/.test(text)) {
+    const target = role || typeName || '调研任务';
+    return {
+      squad: '知论派学者 · 兰拉迦',
+      detail: `派遣 知论派学者 & 兰那罗 → ${target.slice(0, 26)}`,
+      quote: '知论派的学者和兰那罗最擅长查清脉络了，放心交给他们吧！',
+    };
+  }
+
+  if (/browser|web|page|site|url|网页|浏览/.test(text)) {
+    const target = role || typeName || '网页探索';
+    return {
+      squad: '因论派学者 · 兰罗摩',
+      detail: `派遣 因论派学者 & 兰那罗 → ${target.slice(0, 26)}`,
+      quote: '因论派与兰那罗去外面的世界替你看看情况，很快就有回音啦～',
+    };
+  }
+
+  if (/image|art|illustrat|draw|design|paint|visual|silhouette|画|绘|图|美/.test(text)) {
+    const target = role || typeName || '绘景创作';
+    return {
+      squad: '妙论派工匠 · 兰帕卡提',
+      detail: `派遣 妙论派工匠 & 兰那罗 → ${target.slice(0, 26)}`,
+      quote: '妙论派的巧思加上兰那罗的画笔，一定能做出很漂亮的作品哦！',
+    };
+  }
+
+  if (/code|fix|debug|build|test|db|script|dev|代码|开发|调试|测试/.test(text)) {
+    const target = role || typeName || '工程任务';
+    return {
+      squad: '素论派 & 明论派学者',
+      detail: `派遣 素论派学者 & 兰那罗 → ${target.slice(0, 26)}`,
+      quote: '素论派与明论派已经开始推演构筑啦，兰那罗也在旁边帮忙呢！',
+    };
+  }
+
+  const target = role || typeName || rawName;
+  return {
+    squad: '生论派学者 · 兰那罗小队',
+    detail: `派遣 兰那罗 & 生论派学者 → ${target.slice(0, 26)}`,
+    quote: '去吧，兰那罗和须弥的学者们！把好消息一起带回来哦～',
+  };
+}
+
 function classifyTool(toolCall) {
   let rawName = String(toolCall?.name || '').trim();
   let displayName = rawName || 'tool';
+  const args = toolCall?.args || {};
+
   // Unwrap MCP tool calls so reading/writing MCP tools map accurately
-  if (rawName === 'call_mcp_tool' && toolCall?.args) {
-    const mcpTool = String(toolCall.args.ToolName || toolCall.args.toolName || '').trim();
+  if (rawName === 'call_mcp_tool' && args) {
+    const mcpTool = String(args.ToolName || args.toolName || '').trim();
     if (mcpTool) {
       displayName = mcpTool;
       rawName = mcpTool;
     }
   }
   const lower = rawName.toLowerCase();
+
+  if (DELEGATE_TOOLS.has(lower)) {
+    const dispatch = pickDarshanSquad(rawName, args);
+    return {
+      pose: 'delegate',
+      label: '派遣协助中',
+      detail: dispatch.detail,
+      quote: dispatch.quote,
+      squad: dispatch.squad,
+      toolName: displayName,
+    };
+  }
 
   if (THINK_TOOLS.has(lower)) {
     return {
@@ -43,7 +138,7 @@ function classifyTool(toolCall) {
     };
   }
 
-  if (WRITE_TOOLS.has(lower) || /^(write|edit|create|save|patch|append|update_steps|update_focus|replace_|multi_replace|generate_)/.test(lower)) {
+  if (WRITE_TOOLS.has(lower) || /^(write|edit|create|save|patch|append|update_steps|replace_|multi_replace|generate_)/.test(lower)) {
     return {
       pose: 'writing',
       label: '起草书写中',
@@ -75,7 +170,7 @@ function classifyTool(toolCall) {
   };
 }
 
-function mapEventToState(payload) {
+function mapEventToState(payload, prev) {
   const event = String(payload?.hookEventName || '');
   const now = Date.now();
 
@@ -91,6 +186,14 @@ function mapEventToState(payload) {
         updatedAt: now,
       };
     case 'PreInvocation':
+      // If a subagent was just dispatched within the last 4s, keep delegate briefly visible
+      if (prev?.pose === 'delegate' && prev?.delegatedUntil && now < prev.delegatedUntil) {
+        return {
+          ...prev,
+          event,
+          updatedAt: now,
+        };
+      }
       return {
         pose: 'thinking',
         label: '思考推演中',
@@ -106,12 +209,26 @@ function mapEventToState(payload) {
       const info = classifyTool(payload?.toolCall);
       return {
         ...info,
+        ...(info.pose === 'delegate' ? { delegatedUntil: now + 5000 } : {}),
         event,
         updatedAt: now,
       };
     }
     case 'PostToolUse': {
       const toolName = String(payload?.toolCall?.name || '');
+      if (DELEGATE_TOOLS.has(toolName.toLowerCase())) {
+        const dispatch = pickDarshanSquad(toolName, payload?.toolCall?.args || {});
+        return {
+          pose: 'delegate',
+          label: '派遣协助中',
+          detail: `已派出 ${dispatch.squad} 执行中`,
+          quote: dispatch.quote,
+          toolName,
+          delegatedUntil: now + 4500,
+          event,
+          updatedAt: now,
+        };
+      }
       return {
         pose: 'thinking',
         label: '思考推演中',
@@ -123,6 +240,20 @@ function mapEventToState(payload) {
       };
     }
     case 'Stop':
+      // When background subagents/tasks are still running (fullyIdle === false), stay in delegate pose!
+      if (payload?.fullyIdle === false) {
+        return {
+          pose: 'delegate',
+          label: '派遣协助中',
+          detail: prev?.detail && prev.pose === 'delegate'
+            ? prev.detail
+            : '兰那罗与须弥学者正在后台奔波…',
+          quote: '兰那罗和学派贤者们正在外面忙碌，我们安心等好消息吧～',
+          toolName: prev?.toolName || 'subagent',
+          event,
+          updatedAt: now,
+        };
+      }
       return {
         pose: 'idle',
         label: '心流宁静',
@@ -166,22 +297,23 @@ function main() {
   }
 
   const event = String(payload?.hookEventName || '');
-  const next = mapEventToState(payload);
+  const convId = safeId(payload?.conversationId);
+  const filePath = join(STATE_DIR, `${convId}.json`);
+  let prev = null;
+  if (existsSync(filePath)) {
+    try {
+      prev = JSON.parse(readFileSync(filePath, 'utf-8'));
+    } catch {
+      prev = null;
+    }
+  }
+
+  const next = mapEventToState(payload, prev);
 
   if (next) {
     try {
       mkdirSync(STATE_DIR, { recursive: true });
-      const convId = safeId(payload?.conversationId);
-      const filePath = join(STATE_DIR, `${convId}.json`);
-      let history = [];
-      if (existsSync(filePath)) {
-        try {
-          const prev = JSON.parse(readFileSync(filePath, 'utf-8'));
-          if (Array.isArray(prev.history)) history = prev.history;
-        } catch {
-          history = [];
-        }
-      }
+      const history = Array.isArray(prev?.history) ? [...prev.history] : [];
       history.unshift({
         pose: next.pose,
         event: next.event,
