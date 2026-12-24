@@ -1,0 +1,95 @@
+# Antigravity Theme · Nahida Heartflow（纳西妲 · 心流）
+
+一套面向 **Google Antigravity App** 的「纳西妲 · 心流」主题与互动侧边栏插件包：包含纯草系高光浅薄荷主题、花神诞祭灵感动态壁纸，以及能随 AI 实时工作状态自动切换动作的侧边栏纳西妲陪伴面板。
+
+---
+
+## ✨ 包含内容
+
+### 1. 纯草系高光浅色主题（`Nahida Heartflow`）
+- **配色体系**：提取自花神诞祭的薄荷天空与草元素翠绿（`#ECFDF4` 背景 / `#0F3021` 正文 / `#127A48` 翠绿主色），全部正文、主按钮、强调色与代码注释均通过 **WCAG AA** 对比度校验（正文 ≥ 13.6:1，强调色 ≥ 4.6:1）。
+- **首页与对话区动态 SVG 壁纸**：
+  - 居中呈现纳西妲双手合十的正面剪影与草元素星芒高光（不显示五官细节，避免干扰阅读）；
+  - 纯草绿 / 薄荷 / 纯白高光单一色系，融入花车拱廊、净善宫轮廓、垂挂星花藤蔓、梦境泡泡、浮空书卷、兰那罗、浮游草蕈兽与草晶蝶等动态光影元素；
+  - 完整支持 `@media (prefers-reduced-motion: reduce)` 减少动态效果偏好。
+
+### 2. 侧边栏 AI 状态互动面板（`纳西妲 · 心流陪伴`）
+- 内置 **5 套统一绘本画风立绘**（`idle` / `thinking` / `reading` / `tool` / `writing`），在面板内做无缝淡入切换。
+- 通过全局生命周期 **Hooks**（`hooks.json`）与对话日志校准，实时跟随当前对话的 AI 状态切换动作：
+
+| AI 当前状态 | 触发事件 / 工具类型 | 纳西妲动作 |
+| :--- | :--- | :--- |
+| 思考规划 | `PreInvocation` / `PostToolUse` | ✨ 思考推演 |
+| 查阅资料 | 读文件、搜索、查看资源等工具 | 📖 翻阅典籍 |
+| 执行工具 | 运行命令、调用通用工具 / 子任务等 | 🔮 摆弄道具 |
+| 编写起草 | 写文件、修改代码、更新步骤等工具 | ✒️ 运笔起草 |
+| 待机休整 | `SessionStart` / `Stop` / 本轮结束 | 🌿 心流宁静 |
+
+- **全对话便捷入口**：
+  - 每个新对话开启时通过 `SessionStart` 自动附带一行零上下文消耗的一键开关链接；
+  - 支持在任意对话输入 `/nahida` 或说「打开纳西妲」直接唤出面板；
+  - 面板底部自带 5 个动作手动预览按钮与「自动跟随」开关，并按对话 ID 隔离多对话状态。
+
+---
+
+## 📦 安装方式（Windows · Antigravity App）
+
+将本仓库克隆到 Antigravity 的全局插件目录 `~/.gemini/config/plugins/` 下即可：
+
+```powershell
+git clone https://github.com/JoeXuan123/antigravity-theme-nahida.git "$env:USERPROFILE\.gemini\config\plugins\nahida-heartflow"
+```
+
+### 启用步骤
+
+1. **刷新或重启 Antigravity App**（若插件列表或侧边栏尚未刷新缓存）。
+2. **应用浅色主题**：打开左侧 **Plugins → Installed → 纳西妲 · 心流 (Nahida Heartflow)**，在 **Themes** 中点击 **Nahida Heartflow** 的 **Apply**（随时可在 **Settings → Appearance → Preset** 切回 `Default`）。
+3. **打开右侧互动面板**：
+   - 展开窗口右上角右侧边栏，点击顶部 **+** 选择 **纳西妲**；
+   - 或在任意本地对话中输入 `/nahida` 点击返回的面板胶囊。
+
+> **说明**：
+> - 当前 `hooks/run_hook.cmd` 针对 Windows 编写，优先调用系统 `node`，若未安装则自动复用 Antigravity 内置 Node 运行时（`ELECTRON_RUN_AS_NODE=1`）。在 macOS / Linux 上使用可将 `hooks.json` 中的命令替换为对应的 shell 包装脚本直接执行 `node hooks/update_state.mjs`。
+> - 浅色主题与动态壁纸属于桌面客户端外观，在所有对话界面中均生效；右侧实时状态联动面板依赖本地 Hooks 与本地 Sidecar，适用于本机对话及 Remote Control 会话，不支持云端隔离沙箱（Remote Agents）事件监听。
+
+---
+
+## 📁 目录结构
+
+```text
+.
+├── plugin.json                        # 插件清单
+├── hooks.json                         # 生命周期钩子配置
+├── themes/
+│   └── nahida-heartflow.json          # 浅色主题配色、语法高亮与壁纸映射
+├── assets/
+│   ├── logo.svg                       # 插件图标
+│   ├── home-heartflow.svg             # 首页动态壁纸
+│   ├── chat-heartflow.svg             # 对话区动态壁纸
+│   └── chat-column-aura.svg           # 阅读列边缘流光
+├── hooks/
+│   ├── run_hook.cmd                   # Windows 钩子启动器
+│   └── update_state.mjs               # AI 状态映射与持久化脚本
+├── sidecars/
+│   └── nahida_companion/              # 侧边栏互动面板服务端与前端
+│       ├── sidecar.json
+│       ├── package.json
+│       ├── main.mjs
+│       ├── index.html
+│       ├── styles.css
+│       ├── app.js
+│       └── assets/                    # 5 套动作立绘（WebP）
+├── skills/
+│   └── nahida/SKILL.md                # /nahida 快捷唤出技能
+└── rules/
+    └── AGENTS.md                      # 面板唤出全局规则
+```
+
+---
+
+## ⚠️ 非官方同人二创声明
+
+本项目为个人爱好者制作的非官方同人二次创作主题与界面扩展，与米哈游（miHoYo / HoYoverse）及 Google Antigravity 官方均无隶属或授权关系。
+
+- 角色「纳西妲（Nahida）」及相关世界观元素版权归属原著作权方 **miHoYo / HoYoverse** 所有。
+- 仓库内图像素材为基于同人创作目的生成的衍生视觉素材，仅供个人学习与非商业交流体验，**禁止用于任何商业用途**。如涉及版权方权益问题，请联系仓库维护者及时处理或下架。

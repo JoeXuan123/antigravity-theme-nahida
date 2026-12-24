@@ -1,0 +1,63 @@
+{
+  // 纳西妲 · 心流（华丽纯草系高光浅薄荷主题）
+  "id": "nahida-heartflow",
+  "label": "Nahida Heartflow",
+  "mode": "light",
+  "seeds": {
+    "background": "#ECFDF4",
+    "foreground": "#0F3021",
+    "primary": "#127A48",
+    "primaryForeground": "#FFFFFF",
+    "codeForeground": "#0E6642",
+    "sidebar": "#DCF6E9",
+    "card": "#F8FFFB",
+    "homeGlow": "#3CE68A55",
+    "border": "#13824C2B",
+    "cardBorder": "#13824C3B",
+    "link": "#0C7458",
+    "success": "#168245",
+    "warning": "#7D640E",
+    "error": "#B83B52",
+    "sidebarStrong": "#CEEFDF",
+    "cardStrong": "#FFFFFF",
+    "borderStrong": "#0E5C3858",
+    "cardBorderStrong": "#0E5C3868"
+  },
+  "syntax": {
+    "comment": "#4A7862",
+    "punctuation": "#3D6652",
+    "property": "#12685B",
+    "deleted": "#B5384E",
+    "inserted": "#157D43",
+    "tag": "#197546",
+    "constant": "#166E5E",
+    "number": "#237835",
+    "string": "#187D42",
+    "attrName": "#287544",
+    "builtin": "#0D6E5C",
+    "operator": "#1E6F4E",
+    "variable": "#113A28",
+    "attrValue": "#1B7A46",
+    "keyword": "#0B6644",
+    "function": "#0E725E",
+    "className": "#0A613E",
+    "regex": "#26734C"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/home-heartflow.svg",
+      "rendering": "auto",
+      "opacity": 1
+    },
+    "chat": {
+      "src": "assets/chat-heartflow.svg",
+      "rendering": "auto",
+      "opacity": 1
+    },
+    "chatColumn": {
+      "src": "assets/chat-column-aura.svg",
+      "rendering": "auto",
+      "opacity": 0.92
+    }
+  }
+}

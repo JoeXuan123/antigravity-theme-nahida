@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>纳西妲 · 心流陪伴</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-pose="idle">
+  <!-- Ambient Dendro Heartflow Background Layer -->
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="aura-orb aura-top"></div>
+    <div class="aura-orb aura-center"></div>
+    <div class="aura-orb aura-bottom"></div>
+    <svg class="motes-svg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="mLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#A8F5AE" stop-opacity="0.72"/>
+          <stop offset="100%" stop-color="#2E9E60" stop-opacity="0.34"/>
+        </linearGradient>
+      </defs>
+      <path class="flow-thread t1" d="M -30 160 C 90 95, 240 215, 430 130" fill="none" stroke="#4BC47E" stroke-opacity="0.34" stroke-width="1.6"/>
+      <path class="flow-thread t2" d="M -20 530 C 120 465, 270 570, 420 495" fill="none" stroke="#5ED48D" stroke-opacity="0.28" stroke-width="1.4"/>
+      <g class="drift-a">
+        <path d="M 46 118 C 52 124, 54 134, 46 144 C 39 135, 40 124, 46 118 Z" fill="url(#mLeaf)"/>
+        <path d="M 342 260 C 348 265, 349 274, 342 282 C 336 274, 337 265, 342 260 Z" fill="url(#mLeaf)"/>
+      </g>
+      <g class="drift-b">
+        <path d="M 332 94 C 338 99, 340 107, 332 116 C 325 108, 326 99, 332 94 Z" fill="url(#mLeaf)"/>
+        <path d="M 56 468 C 62 473, 64 481, 56 490 C 50 482, 51 473, 56 468 Z" fill="url(#mLeaf)"/>
+      </g>
+      <circle class="spark s1" cx="72" cy="195" r="3.2" fill="#FFFFFF" fill-opacity="0.88"/>
+      <circle class="spark s2" cx="328" cy="176" r="2.8" fill="#82EBAA" fill-opacity="0.82"/>
+      <circle class="spark s3" cx="305" cy="435" r="3.4" fill="#FFF7B8" fill-opacity="0.86"/>
+      <circle class="spark s4" cx="88" cy="390" r="2.5" fill="#FFFFFF" fill-opacity="0.82"/>
+    </svg>
+  </div>
+
+  <main class="panel-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="state-dot" id="stateDot"></span>
+        <div class="brand-text">
+          <h1 class="title">纳西妲 · 心流</h1>
+          <span class="subtitle" id="syncBadge">实时跟随对话状态</span>
+        </div>
+      </div>
+      <button type="button" class="auto-chip is-active" id="autoBtn" title="切换自动跟随 AI 状态或手动预览动作">
+        <span class="chip-pulse"></span>
+        <span id="autoBtnText">自动跟随</span>
+      </button>
+    </header>
+
+    <!-- Main Character Stage (Preloaded 5-pose crossfade sprite stack) -->
+    <section class="stage-card" aria-live="polite">
+      <div class="state-halo" aria-hidden="true"></div>
+      <div class="ring-decor" aria-hidden="true"></div>
+
+      <div class="sprite-frame" id="spriteFrame">
+        <img class="pose-img is-active" data-pose="idle" src="/pose/idle" alt="纳西妲待机" draggable="false" />
+        <img class="pose-img" data-pose="thinking" src="/pose/thinking" alt="纳西妲思考" draggable="false" />
+        <img class="pose-img" data-pose="reading" src="/pose/reading" alt="纳西妲翻书" draggable="false" />
+        <img class="pose-img" data-pose="tool" src="/pose/tool" alt="纳西妲摆弄道具" draggable="false" />
+        <img class="pose-img" data-pose="writing" src="/pose/writing" alt="纳西妲起草书写" draggable="false" />
+      </div>
+
+      <!-- Floating Status Pill & Nahida Quote -->
+      <div class="status-overlay">
+        <div class="status-pill">
+          <span class="status-tag" id="statusLabel">心流宁静</span>
+          <span class="status-sep">·</span>
+          <span class="status-detail" id="statusDetail">等待你的下一条指令</span>
+        </div>
+        <p class="nahida-quote" id="nahidaQuote">风很轻，心流安静流淌着，随时都可以继续哦。</p>
+      </div>
+    </section>
+
+    <!-- Manual Pose Preview Bar -->
+    <section class="controls-bar" aria-label="动作切换与预览">
+      <button type="button" class="pose-btn is-selected" data-pose="idle">
+        <span class="pose-icon">🌿</span><span>待机</span>
+      </button>
+      <button type="button" class="pose-btn" data-pose="thinking">
+        <span class="pose-icon">✨</span><span>思考</span>
+      </button>
+      <button type="button" class="pose-btn" data-pose="reading">
+        <span class="pose-icon">📖</span><span>翻书</span>
+      </button>
+      <button type="button" class="pose-btn" data-pose="tool">
+        <span class="pose-icon">🔮</span><span>道具</span>
+      </button>
+      <button type="button" class="pose-btn" data-pose="writing">
+        <span class="pose-icon">✒️</span><span>写字</span>
+      </button>
+    </section>
+
+    <!-- Compact Live Activity Log -->
+    <section class="activity-card">
+      <div class="activity-head">
+        <span>最近心流动态</span>
+        <span class="activity-meta" id="activityMeta">就绪</span>
+      </div>
+      <ul class="activity-list" id="activityList">
+        <li class="activity-empty">发起对话或调用工具后，这里会同步记录纳西妲的响应动作。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
