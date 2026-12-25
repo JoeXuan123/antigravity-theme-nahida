@@ -169,10 +169,41 @@
             <span aria-hidden="true">←</span>
             <span>返回纳西妲</span>
           </button>
+          <div class="dispatch-actions">
+            <button
+              type="button"
+              class="translate-toggle"
+              id="translateToggleBtn"
+              data-mode="zh"
+              aria-pressed="true"
+              title="切换中文译文 / 原始文本"
+            >
+              <span class="tt-opt is-zh">译</span>
+              <span class="tt-opt is-orig">原</span>
+            </button>
+            <button
+              type="button"
+              class="settings-btn"
+              id="translateSettingsBtn"
+              aria-label="翻译设置"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              title="翻译设置"
+            >
+              <span aria-hidden="true">⚙</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="dispatch-title-row">
           <div class="dispatch-title-wrap">
             <h2 class="dispatch-title">兰纳罗派遣总览</h2>
             <span class="dispatch-live-dot" id="dispatchLiveDot" title="实时同步中"></span>
           </div>
+          <span class="translating-pill" id="translatingPill" hidden>
+            <span class="translating-dot" aria-hidden="true"></span>
+            <span id="translatingPillText">译中…</span>
+          </span>
         </div>
 
         <div class="dispatch-counts" id="dispatchCounts" aria-label="派遣状态统计"></div>
@@ -228,6 +259,106 @@
         <div class="channel-bar" id="channelBar" hidden></div>
         <div class="board-feed" id="boardFeed"></div>
         <button type="button" class="board-jump-btn" id="boardJumpBtn" hidden>↓ 回到最新消息</button>
+      </div>
+
+      <!-- Translation Settings Popover -->
+      <div class="settings-backdrop" id="translateSettingsBackdrop" hidden>
+        <div
+          class="settings-popover"
+          id="translateSettingsPopover"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tsDialogTitle"
+        >
+          <div class="settings-head">
+            <h3 class="settings-title" id="tsDialogTitle">⚙ 翻译设置</h3>
+            <button type="button" class="settings-close-btn" id="closeSettingsBtn" aria-label="关闭翻译设置">×</button>
+          </div>
+
+          <div class="settings-form">
+            <label class="settings-field">
+              <span class="settings-label">翻译引擎</span>
+              <select class="settings-select" id="tsProvider">
+                <option value="auto">自动免费（免配置）</option>
+                <option value="ollama">本地 Ollama</option>
+                <option value="openai">OpenAI 兼容接口</option>
+                <option value="off">仅汉化名字（关闭内容翻译）</option>
+              </select>
+            </label>
+
+            <div class="settings-group" id="tsOllamaGroup" hidden>
+              <label class="settings-field">
+                <span class="settings-label">接口地址</span>
+                <input
+                  type="url"
+                  class="settings-input"
+                  id="tsOllamaUrl"
+                  placeholder="http://127.0.0.1:11434"
+                  autocomplete="off"
+                />
+              </label>
+              <label class="settings-field">
+                <span class="settings-label">模型名</span>
+                <input
+                  type="text"
+                  class="settings-input"
+                  id="tsOllamaModel"
+                  placeholder="qwen2.5:3b"
+                  autocomplete="off"
+                />
+              </label>
+            </div>
+
+            <div class="settings-group" id="tsOpenaiGroup" hidden>
+              <label class="settings-field">
+                <span class="settings-label">接口地址 Base URL</span>
+                <input
+                  type="url"
+                  class="settings-input"
+                  id="tsOpenaiBaseUrl"
+                  placeholder="https://api.openai.com/v1"
+                  autocomplete="off"
+                />
+              </label>
+              <label class="settings-field">
+                <span class="settings-label">模型名</span>
+                <input
+                  type="text"
+                  class="settings-input"
+                  id="tsOpenaiModel"
+                  placeholder="gpt-4o-mini"
+                  autocomplete="off"
+                />
+              </label>
+              <label class="settings-field">
+                <span class="settings-label">API Key</span>
+                <input
+                  type="password"
+                  class="settings-input"
+                  id="tsOpenaiApiKey"
+                  placeholder="输入 API Key（本地接口可留空）"
+                  autocomplete="off"
+                />
+              </label>
+              <div class="settings-key-row" id="tsApiKeyMetaRow" hidden>
+                <span class="settings-key-hint" id="tsApiKeyHint"></span>
+                <label class="settings-check-label">
+                  <input type="checkbox" id="tsClearApiKey" />
+                  <span>清除已保存密钥</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="settings-status" id="tsStatusLine">已缓存 0 条</div>
+            <div class="settings-test-result" id="tsTestResult" hidden></div>
+
+            <div class="settings-actions">
+              <button type="button" class="settings-action-btn" id="tsTestBtn">测试连接</button>
+              <button type="button" class="settings-action-btn" id="tsClearCacheBtn">清空缓存</button>
+              <button type="button" class="settings-action-btn is-primary" id="tsSaveBtn">保存生效</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 

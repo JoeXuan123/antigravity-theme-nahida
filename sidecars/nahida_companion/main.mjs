@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'nod
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
 import { ARANARA_KEYS, getDispatchSnapshot, getDispatchSummary, isValidBrainId } from './dispatch_data.mjs';
+import { translator } from './translator.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = join(__dirname, 'assets');
@@ -468,12 +469,29 @@ app.api('/favicon.ico', () => {
 
 app.api('/api/dispatch', (data) => {
   const convId = safeId(data.conversationId || app.config.conversationId || '');
-  const snap = getDispatchSnapshot(convId);
+  const snap = getDispatchSnapshot(convId, { translate: true });
   if (data.etag && data.etag === snap.etag) {
     return { conversationId: snap.conversationId, unchanged: true, etag: snap.etag };
   }
   return snap;
 }, 'GET');
+
+app.api('/api/translate/config', () => translator.getSanitizedConfig(), 'GET');
+
+app.api('/api/translate/config', (data) => {
+  const res = translator.updateConfig(data || {});
+  if (!res.ok) {
+    return new Response(JSON.stringify(res), {
+      status: 400,
+      contentType: 'application/json; charset=utf-8',
+    });
+  }
+  return res;
+}, 'POST');
+
+app.api('/api/translate/clear-cache', () => translator.clearCache(), 'POST');
+
+app.api('/api/translate/test', async (data) => translator.testConnection(data || {}), 'POST');
 
 app.api('/api/state', (data) => {
   const convId = safeId(data.conversationId || app.config.conversationId || '');

@@ -83,6 +83,7 @@
   const MANUAL_PREVIEW_MS = 12000;
   const BOARD_LONG_CHARS = 220;
   const BOARD_LONG_LINES = 5;
+  const TRANSLATE_MODE_STORAGE_KEY = 'nahida_dispatch_translate_mode';
 
   const rawSearch =
     (typeof window.__ANTIGRAVITY_SIDECAR_SEARCH__ === 'string' &&
@@ -114,6 +115,10 @@
 
   // Dispatch DOM
   const backToStageBtn = document.getElementById('backToStageBtn');
+  const translateToggleBtn = document.getElementById('translateToggleBtn');
+  const translateSettingsBtn = document.getElementById('translateSettingsBtn');
+  const translatingPill = document.getElementById('translatingPill');
+  const translatingPillText = document.getElementById('translatingPillText');
   const dispatchLiveDot = document.getElementById('dispatchLiveDot');
   const dispatchCountsEl = document.getElementById('dispatchCounts');
   const dispatchTabsEl = document.getElementById('dispatchTabs');
@@ -132,6 +137,26 @@
   const boardFeedEl = document.getElementById('boardFeed');
   const boardJumpBtn = document.getElementById('boardJumpBtn');
   const toastBanner = document.getElementById('toastBanner');
+
+  // Translation Settings DOM
+  const translateSettingsBackdrop = document.getElementById('translateSettingsBackdrop');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const tsProvider = document.getElementById('tsProvider');
+  const tsOllamaGroup = document.getElementById('tsOllamaGroup');
+  const tsOllamaUrl = document.getElementById('tsOllamaUrl');
+  const tsOllamaModel = document.getElementById('tsOllamaModel');
+  const tsOpenaiGroup = document.getElementById('tsOpenaiGroup');
+  const tsOpenaiBaseUrl = document.getElementById('tsOpenaiBaseUrl');
+  const tsOpenaiModel = document.getElementById('tsOpenaiModel');
+  const tsOpenaiApiKey = document.getElementById('tsOpenaiApiKey');
+  const tsApiKeyMetaRow = document.getElementById('tsApiKeyMetaRow');
+  const tsApiKeyHint = document.getElementById('tsApiKeyHint');
+  const tsClearApiKey = document.getElementById('tsClearApiKey');
+  const tsStatusLine = document.getElementById('tsStatusLine');
+  const tsTestResult = document.getElementById('tsTestResult');
+  const tsTestBtn = document.getElementById('tsTestBtn');
+  const tsClearCacheBtn = document.getElementById('tsClearCacheBtn');
+  const tsSaveBtn = document.getElementById('tsSaveBtn');
 
   // App state
   let activeView = 'stage'; // 'stage' | 'dispatch'
@@ -162,8 +187,42 @@
   let boardStickBottom = true;
   let expandedBoardSeqs = new Set();
   let toastTimer = null;
+  let translateMode = loadTranslateMode(); // 'zh' | 'orig'
+  let settingsOpen = false;
+  let settingsBusy = false;
+  let loadedTranslateConfig = null;
 
   // ==================== HELPERS ====================
+  function loadTranslateMode() {
+    try {
+      const saved = window.localStorage?.getItem(TRANSLATE_MODE_STORAGE_KEY);
+      return saved === 'orig' ? 'orig' : 'zh';
+    } catch {
+      return 'zh';
+    }
+  }
+
+  function saveTranslateMode(mode) {
+    try {
+      window.localStorage?.setItem(TRANSLATE_MODE_STORAGE_KEY, mode);
+    } catch {
+      // ignore storage errors in restricted contexts
+    }
+  }
+
+  function pickText(orig, zh) {
+    const o = String(orig || '');
+    const z = String(zh || '');
+    return translateMode === 'zh' && z ? z : o;
+  }
+
+  function syncTranslateToggleUI() {
+    if (!translateToggleBtn) return;
+    const isZh = translateMode === 'zh';
+    translateToggleBtn.dataset.mode = translateMode;
+    translateToggleBtn.setAttribute('aria-pressed', isZh ? 'true' : 'false');
+    translateToggleBtn.title = isZh ? '当前：中文译文（点击切换原文）' : '当前：原始文本（点击切换中文译文）';
+  }
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -410,6 +469,7 @@
 
   function closeDispatchView() {
     if (activeView === 'stage') return;
+    if (settingsOpen) closeTranslateSettings({ restoreFocus: false });
     activeView = 'stage';
     document.body.dataset.view = 'stage';
     stageView.setAttribute('aria-hidden', 'false');
@@ -465,9 +525,10 @@
     const kind = String(
       raw.kind || (raw.isCoordinator ? 'coordinator' : raw.source === 'subagent' ? 'subagent' : 'swarm')
     );
-    const kindLabel = String(
-      raw.kindLabel || (raw.isCoordinator ? '协调者' : kind === 'subagent' ? '子代理' : 'Swarm')
+    const rawKindLabel = String(
+      raw.kindLabel || (raw.isCoordinator ? '协调者' : kind === 'subagent' ? '子代理' : '蜂群')
     );
+    const kindLabel = rawKindLabel === 'Swarm' ? '蜂群' : rawKindLabel;
     const convId = String(raw.conversationId || raw.conversation_id || '');
     const canOpen =
       raw.canOpen !== undefined
@@ -477,7 +538,7 @@
     return {
       id: String(raw.id || convId || raw.name || Math.random()),
       name: String(raw.displayName || raw.name || raw.role || '兰纳罗'),
-      rawName: String(raw.name || raw.displayName || ''),
+      rawName: String(raw.rawName || raw.name || raw.displayName || ''),
       kind,
       kindLabel,
       isCoordinator: Boolean(raw.isCoordinator || kind === 'coordinator'),
@@ -491,10 +552,14 @@
       role: String(raw.role || raw.typeName || ''),
       typeName: String(raw.typeName || ''),
       activity: String(raw.activity || raw.currentActivity || raw.lastActivity || ''),
+      activityZh: String(raw.activityZh || ''),
       activityKind: String(raw.activityKind || ''),
       task: String(raw.task || ''),
+      taskZh: String(raw.taskZh || ''),
       replyAsk: String(raw.replyAsk || ''),
+      replyAskZh: String(raw.replyAskZh || ''),
       errorDetail: String(raw.errorDetail || ''),
+      errorDetailZh: String(raw.errorDetailZh || ''),
       toolName: String(raw.toolName || ''),
       stepCount: Number(raw.stepCount ?? raw.steps ?? 0) || 0,
       unread: Number(raw.unread ?? raw.unreadCount ?? 0) || 0,
@@ -544,21 +609,37 @@
       canceled: Number(c.canceled ?? nonSystem.filter((a) => a.status === 'canceled').length) || 0,
     };
 
+    const t = data?.translation && typeof data.translation === 'object' ? data.translation : null;
+    const translation = t
+      ? {
+          enabled: Boolean(t.enabled),
+          provider: String(t.provider || 'auto'),
+          pending: Number(t.pending ?? 0) || 0,
+          cached: Number(t.cached ?? 0) || 0,
+          lastError: String(t.lastError || ''),
+        }
+      : { enabled: false, provider: 'off', pending: 0, cached: 0, lastError: '' };
+
     return {
       conversationId: String(data?.conversationId || ''),
       hasSwarm,
       counts,
+      translation,
       agents,
       swarm: swarm
         ? {
             id: String(swarm.id || ''),
             title: String(swarm.title || ''),
+            titleZh: String(swarm.titleZh || ''),
             headline: String(swarm.headline || ''),
+            headlineZh: String(swarm.headlineZh || ''),
             head: Number(swarm.head ?? 0) || 0,
             goal: swarm.goal || null,
             phase: swarm.phase && typeof swarm.phase === 'object' ? swarm.phase : null,
             threads: Array.isArray(swarm.threads) ? swarm.threads : [],
             tasks: swarm.tasks || null,
+            memberNames:
+              swarm.memberNames && typeof swarm.memberNames === 'object' ? swarm.memberNames : {},
             channels,
             messages: rawBoard,
             boardCount: Number(swarm.boardCount ?? swarm.messageCount ?? rawBoard.length) || rawBoard.length,
@@ -613,8 +694,14 @@
 
   function renderSwarmGoal(swarm) {
     const goal = swarm?.goal;
-    const goalTitle = String(goal?.title || swarm?.title || '').trim();
-    const goalLine = String(goal?.line || swarm?.headline || goal?.summary || goal?.description || '').trim();
+    const rawGoalTitle = String(goal?.title || swarm?.title || '').trim();
+    const zhGoalTitle = String(goal?.titleZh || swarm?.titleZh || '').trim();
+    const goalTitle = pickText(rawGoalTitle, zhGoalTitle).trim();
+
+    const rawGoalLine = String(goal?.line || swarm?.headline || goal?.summary || goal?.description || '').trim();
+    const zhGoalLine = String(goal?.lineZh || swarm?.headlineZh || '').trim();
+    const goalLine = pickText(rawGoalLine, zhGoalLine).trim();
+
     const threads = Array.isArray(swarm?.threads) ? swarm.threads : [];
     const phase = swarm?.phase;
 
@@ -632,7 +719,8 @@
     if (phase?.label) {
       const idxText =
         phase.index && phase.total ? ` ${phase.index}/${phase.total} · ` : ' ';
-      eyebrow.append(el('span', 'goal-phase-pill', `阶段${idxText}${phase.label}`));
+      const phaseLabel = pickText(phase.label, phase.labelZh);
+      eyebrow.append(el('span', 'goal-phase-pill', `阶段${idxText}${phaseLabel}`));
     }
 
     if (threads.length > 0) {
@@ -655,10 +743,14 @@
     card.append(eyebrow);
 
     if (goalTitle) {
-      card.append(el('h3', 'goal-title', goalTitle));
+      const titleEl = el('h3', 'goal-title', goalTitle);
+      if (rawGoalTitle && rawGoalTitle !== goalTitle) titleEl.title = rawGoalTitle;
+      card.append(titleEl);
     }
     if (goalLine) {
-      card.append(el('p', 'goal-line', goalLine));
+      const lineEl = el('p', 'goal-line', goalLine);
+      if (rawGoalLine && rawGoalLine !== goalLine) lineEl.title = rawGoalLine;
+      card.append(lineEl);
     }
 
     if (threads.length > 0) {
@@ -668,12 +760,18 @@
         const done = Number(th?.doneCount ?? th?.done ?? 0) || 0;
         const derivedState =
           th?.state || th?.status || (total > 0 && done >= total ? 'done' : 'running');
+        const rawThTitle = String(th?.title || th?.name || th?.id || '分支');
+        const thTitle = pickText(rawThTitle, th?.titleZh);
+        const thGoal = pickText(th?.goal, th?.goalZh);
         const pill = el('span', 'thread-pill');
         pill.dataset.state = String(derivedState).toLowerCase();
-        if (th?.goal) pill.title = String(th.goal);
+        const tipParts = [];
+        if (thGoal) tipParts.push(thGoal);
+        if (rawThTitle !== thTitle) tipParts.push(rawThTitle);
+        if (tipParts.length) pill.title = tipParts.join(' · ');
         pill.append(
           el('span', 'thread-pill-dot'),
-          el('span', 'thread-pill-name', String(th?.title || th?.name || th?.id || '分支'))
+          el('span', 'thread-pill-name', thTitle)
         );
         if (total > 0) {
           pill.append(el('span', 'thread-pill-ratio', `${done}/${total}`));
@@ -733,7 +831,10 @@
     const topRow = el('div', 'aranara-top');
     const ident = el('div', 'aranara-ident');
     const nameEl = el('span', 'aranara-name', agent.name);
-    nameEl.title = agent.name;
+    nameEl.title =
+      agent.rawName && agent.rawName !== agent.name
+        ? `${agent.name} (${agent.rawName})`
+        : agent.name;
     ident.append(nameEl);
 
     const kindClass = agent.isCoordinator
@@ -760,9 +861,12 @@
     if (!subParts.length && agent.role) subParts.push(agent.role);
     const subText = subParts.join(' · ') || '须弥兰纳罗伙伴';
     const subEl = el('div', 'aranara-sub', subText);
-    subEl.title = subText;
+    subEl.title =
+      agent.rawName && agent.rawName !== agent.name
+        ? `${subText} · ${agent.rawName}`
+        : subText;
 
-    // Live current activity line
+    // Live current activity line (honors 译 / 原 mode)
     const fallbackActivity =
       agent.status === 'working'
         ? '正在专注推进任务中…'
@@ -775,11 +879,16 @@
               : agent.status === 'error'
                 ? '执行过程中遇到异常'
                 : '本次派遣已结束';
+    const shownReplyAsk = pickText(agent.replyAsk, agent.replyAskZh);
+    const shownErrorDetail = pickText(agent.errorDetail, agent.errorDetailZh);
+    const shownActivity = pickText(agent.activity, agent.activityZh);
+    const shownTask = pickText(agent.task, agent.taskZh);
+
     const activityText =
-      (agent.status === 'needs_you' && agent.replyAsk) ||
-      (agent.status === 'error' && (agent.errorDetail || agent.activity)) ||
-      agent.activity ||
-      agent.task ||
+      (agent.status === 'needs_you' && shownReplyAsk) ||
+      (agent.status === 'error' && (shownErrorDetail || shownActivity)) ||
+      shownActivity ||
+      shownTask ||
       fallbackActivity;
 
     const actClasses = ['aranara-activity'];
@@ -791,9 +900,10 @@
       actClasses.push('is-error');
     }
     const actEl = el('p', actClasses.join(' '), activityText);
-    actEl.title = agent.task && agent.task !== activityText
-      ? `${activityText}\n任务：${agent.task}`
-      : activityText;
+    actEl.title =
+      shownTask && shownTask !== activityText
+        ? `${activityText}\n任务：${shownTask}`
+        : activityText;
 
     // Footer meta row
     const footer = el('div', 'aranara-footer');
@@ -834,6 +944,7 @@
   }
 
   function renderMembers(dispatch) {
+    const prevScrollTop = dispatchMembersPanel ? dispatchMembersPanel.scrollTop : 0;
     dispatchLoading.hidden = true;
     renderSwarmGoal(dispatch.hasSwarm ? dispatch.swarm : null);
 
@@ -879,12 +990,16 @@
       systemGroupSlot.hidden = true;
       systemGroupSlot.replaceChildren();
     }
+
+    if (dispatchMembersPanel && prevScrollTop > 0) {
+      dispatchMembersPanel.scrollTop = prevScrollTop;
+    }
   }
 
   // Safely tokenize board text into DOM nodes: handles inline `code`, [done], and @mentions via textContent
-  function appendFormattedBoardText(container, text) {
+  function appendFormattedBoardText(container, text, memberDisplayMap, localizeMentions) {
     const str = String(text || '');
-    const tokenRe = /(?<!`)`([^`\n]+)`(?!`)|(\[done\])|(^|[^\p{L}\p{N}_.`])(@[a-zA-Z0-9_#-]+)/giu;
+    const tokenRe = /(?<!`)`([^`\n]+)`(?!`)|(\[done\])|(^|[^A-Za-z0-9_.`])(@[a-zA-Z0-9_#-]+)/gi;
     let lastIndex = 0;
     let match;
 
@@ -895,12 +1010,26 @@
       if (match[1] !== undefined) {
         container.append(el('code', 'board-code', match[1]));
       } else if (match[2]) {
-        container.append(el('span', 'done-tag', '✓ done'));
+        const donePill = el('span', 'done-tag', '✓ 已完成');
+        donePill.title = '[done]';
+        container.append(donePill);
       } else {
         if (match[3]) container.append(document.createTextNode(match[3]));
         const token = match[4];
-        const isAll = token.toLowerCase() === '@all';
-        container.append(el('span', isAll ? 'mention-tag is-all' : 'mention-tag', token));
+        const lowerToken = token.toLowerCase();
+        const isAll = lowerToken === '@all';
+        if (isAll) {
+          const pill = el('span', 'mention-tag is-all', localizeMentions ? '@全体伙伴' : token);
+          pill.title = '@all';
+          container.append(pill);
+        } else {
+          const rawKey = token.slice(1).toLowerCase();
+          const localized = memberDisplayMap?.get(rawKey) || '';
+          const label = localizeMentions && localized ? `@${localized}` : token;
+          const pill = el('span', 'mention-tag', label);
+          if (localized) pill.title = localizeMentions ? token : `@${localized}`;
+          container.append(pill);
+        }
       }
       lastIndex = tokenRe.lastIndex;
     }
@@ -927,7 +1056,7 @@
     const swarm = dispatch.swarm;
     if (!dispatch.hasSwarm || !swarm) {
       channelBarEl.hidden = true;
-      boardFeedEl.replaceChildren(el('div', 'board-empty', '当前对话尚未开启 Swarm 留言板。'));
+      boardFeedEl.replaceChildren(el('div', 'board-empty', '当前对话尚未开启蜂群留言板。'));
       boardJumpBtn.hidden = true;
       return;
     }
@@ -935,11 +1064,22 @@
     const wasNearBottom = boardStickBottom || isBoardNearBottom();
     const prevScrollTop = boardFeedEl.scrollTop;
 
-    // Build sender -> Aranara key lookup from agents roster
+    // Build sender -> Aranara key & rawName -> Chinese displayName lookup maps
     const agentSpriteMap = new Map();
+    const memberDisplayMap = new Map();
     for (const a of dispatch.agents) {
       agentSpriteMap.set(a.name.toLowerCase(), a.aranara);
-      if (a.rawName) agentSpriteMap.set(a.rawName.toLowerCase(), a.aranara);
+      if (a.rawName) {
+        agentSpriteMap.set(a.rawName.toLowerCase(), a.aranara);
+        memberDisplayMap.set(a.rawName.toLowerCase(), a.name);
+      }
+    }
+    if (swarm.memberNames && typeof swarm.memberNames === 'object') {
+      for (const [rawKey, displayVal] of Object.entries(swarm.memberNames)) {
+        if (rawKey && displayVal) {
+          memberDisplayMap.set(rawKey.toLowerCase(), String(displayVal));
+        }
+      }
     }
 
     // Channel filter chips (only when > 1 channel)
@@ -991,23 +1131,32 @@
       return;
     }
 
+    const localizeMentions = translateMode === 'zh';
+
     const nodes = filtered.map((m) => {
-      const sender = String(m?.agent || m?.sender || 'aranara');
+      const rawSender = String(m?.agent || m?.sender || 'aranara');
+      const displaySender = String(
+        m?.agentDisplayName || memberDisplayMap.get(rawSender.toLowerCase()) || rawSender
+      );
       const seq = Number(m?.seq ?? 0) || 0;
-      const text = String(m?.text || '');
-      const isDone = Boolean(m?.isDone || /\[done\]/i.test(text));
+      const rawText = String(m?.text || '');
+      const shownText = pickText(rawText, m?.textZh);
+      const isDone = Boolean(m?.isDone || /\[done\]/i.test(rawText));
       const channel = String(m?.channel || '');
       const spriteKey = safeAranaraKey(
-        m?.aranara || agentSpriteMap.get(sender.toLowerCase()) || 'arama'
+        m?.aranara || agentSpriteMap.get(rawSender.toLowerCase()) || 'arama'
       );
 
       const row = el('article', isDone ? 'board-msg is-done-msg' : 'board-msg');
 
       const avWrap = el('div', 'board-avatar-wrap');
-      if (m?.darshan) avWrap.title = String(m.darshan);
+      const avTips = [];
+      if (rawSender !== displaySender) avTips.push(rawSender);
+      if (m?.darshan) avTips.push(String(m.darshan));
+      if (avTips.length) avWrap.title = avTips.join(' · ');
       const avImg = el('img', 'board-avatar');
       avImg.src = `/aranara/${spriteKey}`;
-      avImg.alt = sender;
+      avImg.alt = displaySender;
       avImg.draggable = false;
       avWrap.append(avImg);
 
@@ -1015,8 +1164,11 @@
 
       const head = el('div', 'board-msg-head');
       const senderWrap = el('div', 'board-sender-wrap');
-      const senderEl = el('span', 'board-sender', sender);
-      if (m?.darshan) senderEl.title = `${sender} · ${m.darshan}`;
+      const senderEl = el('span', 'board-sender', displaySender);
+      const senderTips = [];
+      if (rawSender !== displaySender) senderTips.push(rawSender);
+      if (m?.darshan) senderTips.push(String(m.darshan));
+      if (senderTips.length) senderEl.title = senderTips.join(' · ');
       senderWrap.append(senderEl);
       if (seq > 0) senderWrap.append(el('span', 'board-seq', `#${seq}`));
       if (channel && channel !== 'main') {
@@ -1031,12 +1183,12 @@
 
       head.append(senderWrap, timeEl);
 
-      const lineCount = text.split('\n').length;
-      const isLong = text.length > BOARD_LONG_CHARS || lineCount > BOARD_LONG_LINES;
+      const lineCount = shownText.split('\n').length;
+      const isLong = shownText.length > BOARD_LONG_CHARS || lineCount > BOARD_LONG_LINES;
       const isExpanded = expandedBoardSeqs.has(seq);
 
       const textEl = el('div', isLong && !isExpanded ? 'board-text is-clamped' : 'board-text');
-      appendFormattedBoardText(textEl, text);
+      appendFormattedBoardText(textEl, shownText, memberDisplayMap, localizeMentions);
       body.append(head, textEl);
 
       if (isLong) {
@@ -1066,8 +1218,20 @@
     }
   }
 
+  function renderTranslationIndicator(translation) {
+    if (!translatingPill) return;
+    const pending = Number(translation?.pending || 0) || 0;
+    const show = translateMode === 'zh' && Boolean(translation?.enabled) && pending > 0;
+    translatingPill.hidden = !show;
+    if (show) {
+      translatingPillText.textContent = '译中…';
+      translatingPill.title = `正在后台翻译 ${pending} 条文本`;
+    }
+  }
+
   function renderDispatchView(dispatch) {
     renderCountPills(dispatch.counts);
+    renderTranslationIndicator(dispatch.translation);
 
     // Sync top-level dispatch summary so stage badges stay in sync on return
     dispatchSummary = {
@@ -1100,6 +1264,217 @@
     renderMembers(dispatch);
     if (dispatch.hasSwarm) {
       renderBoard(dispatch);
+    }
+    if (settingsOpen && dispatch.translation) {
+      updateSettingsStatusLine({ stats: dispatch.translation });
+    }
+  }
+
+  // ==================== TRANSLATION SETTINGS POPOVER ====================
+  function setSettingsBusy(busy) {
+    settingsBusy = busy;
+    tsTestBtn.disabled = busy;
+    tsClearCacheBtn.disabled = busy;
+    tsSaveBtn.disabled = busy;
+  }
+
+  function syncProviderGroups() {
+    const provider = tsProvider.value;
+    tsOllamaGroup.hidden = provider !== 'ollama';
+    tsOpenaiGroup.hidden = provider !== 'openai';
+  }
+
+  function updateSettingsStatusLine(info) {
+    const stats = info?.stats && typeof info.stats === 'object' ? info.stats : info;
+    const cached = Number(stats?.cached ?? lastDispatchData?.translation?.cached ?? 0) || 0;
+    const pending = Number(stats?.pending ?? lastDispatchData?.translation?.pending ?? 0) || 0;
+    const lastError = String(stats?.lastError ?? lastDispatchData?.translation?.lastError ?? '').trim();
+    const base = pending > 0 ? `已缓存 ${cached} 条 · 后台翻译中 (${pending})` : `已缓存 ${cached} 条译文`;
+    if (lastError) {
+      tsStatusLine.textContent = `${base} · 最近提示：${lastError}`;
+      tsStatusLine.classList.add('has-error');
+    } else {
+      tsStatusLine.textContent = base;
+      tsStatusLine.classList.remove('has-error');
+    }
+  }
+
+  function showSettingsTestResult(text, isError = false) {
+    tsTestResult.textContent = text;
+    tsTestResult.classList.toggle('is-error', isError);
+    tsTestResult.hidden = false;
+  }
+
+  function populateSettingsForm(cfg) {
+    loadedTranslateConfig = cfg || {};
+    const provider =
+      cfg?.enabled === false || cfg?.provider === 'off'
+        ? 'off'
+        : String(cfg?.provider || 'auto');
+    tsProvider.value = ['auto', 'ollama', 'openai', 'off'].includes(provider) ? provider : 'auto';
+    tsOllamaUrl.value = String(cfg?.ollamaUrl || 'http://127.0.0.1:11434');
+    tsOllamaModel.value = String(cfg?.ollamaModel || 'qwen2.5:3b');
+    tsOpenaiBaseUrl.value = String(cfg?.openaiBaseUrl || 'https://api.openai.com/v1');
+    tsOpenaiModel.value = String(cfg?.openaiModel || 'gpt-4o-mini');
+    tsOpenaiApiKey.value = '';
+    tsClearApiKey.checked = false;
+
+    const hasKey = Boolean(cfg?.hasApiKey);
+    if (hasKey) {
+      tsOpenaiApiKey.placeholder = '已保存（留空保持不变）';
+      const preview = String(cfg?.apiKeyPreview || cfg?.apiKeyMasked || '').trim();
+      tsApiKeyHint.textContent = preview ? `已保存：${preview}` : '已保存密钥';
+      tsApiKeyMetaRow.hidden = false;
+    } else {
+      tsOpenaiApiKey.placeholder = '输入 API Key（本地接口可留空）';
+      tsApiKeyHint.textContent = '';
+      tsApiKeyMetaRow.hidden = true;
+    }
+
+    syncProviderGroups();
+    updateSettingsStatusLine(cfg);
+  }
+
+  function collectSettingsPayload() {
+    const provider = tsProvider.value || 'auto';
+    const payload = {
+      enabled: provider !== 'off',
+      provider,
+      ollamaUrl: tsOllamaUrl.value.trim(),
+      ollamaModel: tsOllamaModel.value.trim(),
+      openaiBaseUrl: tsOpenaiBaseUrl.value.trim(),
+      openaiModel: tsOpenaiModel.value.trim(),
+    };
+    const keyVal = tsOpenaiApiKey.value.trim();
+    if (keyVal) {
+      payload.openaiApiKey = keyVal;
+    } else if (tsClearApiKey.checked) {
+      payload.clearApiKey = true;
+    }
+    return payload;
+  }
+
+  async function loadTranslateConfig() {
+    try {
+      const res = await apiFetch('/api/translate/config', { method: 'GET' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const cfg = await res.json();
+      populateSettingsForm(cfg);
+    } catch {
+      populateSettingsForm(loadedTranslateConfig || {});
+      updateSettingsStatusLine({
+        cached: lastDispatchData?.translation?.cached || 0,
+        lastError: '暂时无法读取翻译配置',
+      });
+    }
+  }
+
+  function openTranslateSettings() {
+    if (settingsOpen) return;
+    settingsOpen = true;
+    translateSettingsBackdrop.hidden = false;
+    translateSettingsBtn.classList.add('is-open');
+    translateSettingsBtn.setAttribute('aria-expanded', 'true');
+    tsTestResult.hidden = true;
+    tsTestResult.textContent = '';
+    loadTranslateConfig();
+    tsProvider.focus({ preventScroll: true });
+  }
+
+  function closeTranslateSettings({ restoreFocus = true } = {}) {
+    if (!settingsOpen) return;
+    settingsOpen = false;
+    translateSettingsBackdrop.hidden = true;
+    translateSettingsBtn.classList.remove('is-open');
+    translateSettingsBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) {
+      translateSettingsBtn.focus({ preventScroll: true });
+    }
+  }
+
+  async function postJson(url, payload = {}) {
+    const res = await apiFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      const errMsg = data?.error || `请求失败 (${res.status})`;
+      throw new Error(errMsg);
+    }
+    return data || {};
+  }
+
+  async function handleTestTranslation() {
+    if (settingsBusy) return;
+    setSettingsBusy(true);
+    showSettingsTestResult('正在测试翻译连接…', false);
+    try {
+      const payload = collectSettingsPayload();
+      const data = await postJson('/api/translate/test', payload);
+      if (data.ok) {
+        const providerTag = data.providerUsed || payload.provider;
+        const latencyTag = Number.isFinite(data.latencyMs) ? ` · ${data.latencyMs}ms` : '';
+        const sampleText =
+          data.original && data.translated
+            ? `：${data.original} → ${data.translated}`
+            : data.translated
+              ? `：${data.translated}`
+              : '';
+        showSettingsTestResult(`✓ 连接成功（${providerTag}${latencyTag}）${sampleText}`, false);
+      } else {
+        showSettingsTestResult(`✕ 测试失败：${data.error || '未能完成翻译'}`, true);
+      }
+    } catch (err) {
+      showSettingsTestResult(`✕ 测试失败：${err?.message || '网络异常'}`, true);
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function handleClearTranslateCache() {
+    if (settingsBusy) return;
+    setSettingsBusy(true);
+    try {
+      const data = await postJson('/api/translate/clear-cache', {});
+      updateSettingsStatusLine({ cached: Number(data?.cached ?? 0) || 0, lastError: '' });
+      showSettingsTestResult('✓ 已清空本地翻译缓存，将按需重新翻译。', false);
+      dispatchEtag = '';
+      pollDispatch();
+      showToast('翻译缓存已清空');
+    } catch (err) {
+      showSettingsTestResult(`✕ 清空缓存失败：${err?.message || '网络异常'}`, true);
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function handleSaveTranslateConfig() {
+    if (settingsBusy) return;
+    setSettingsBusy(true);
+    try {
+      const payload = collectSettingsPayload();
+      const data = await postJson('/api/translate/config', payload);
+      populateSettingsForm(data?.config || data);
+      if (payload.provider !== 'off' && translateMode !== 'zh') {
+        translateMode = 'zh';
+        saveTranslateMode(translateMode);
+        syncTranslateToggleUI();
+      }
+      dispatchEtag = '';
+      closeTranslateSettings();
+      pollDispatch();
+      showToast(payload.provider === 'off' ? '已关闭内容翻译（保留兰纳罗汉化名）' : '翻译设置已保存并生效');
+    } catch (err) {
+      showSettingsTestResult(`✕ 保存失败：${err?.message || '配置无效'}`, true);
+    } finally {
+      setSettingsBusy(false);
     }
   }
 
@@ -1251,6 +1626,47 @@
     closeDispatchView();
   });
 
+  translateToggleBtn.addEventListener('click', () => {
+    translateMode = translateMode === 'zh' ? 'orig' : 'zh';
+    saveTranslateMode(translateMode);
+    syncTranslateToggleUI();
+    if (lastDispatchData) {
+      renderDispatchView(lastDispatchData);
+    }
+  });
+
+  translateSettingsBtn.addEventListener('click', () => {
+    if (settingsOpen) closeTranslateSettings();
+    else openTranslateSettings();
+  });
+
+  closeSettingsBtn.addEventListener('click', () => {
+    closeTranslateSettings();
+  });
+
+  translateSettingsBackdrop.addEventListener('click', (ev) => {
+    if (ev.target === translateSettingsBackdrop) {
+      closeTranslateSettings();
+    }
+  });
+
+  tsProvider.addEventListener('change', () => {
+    syncProviderGroups();
+    tsTestResult.hidden = true;
+  });
+
+  tsTestBtn.addEventListener('click', () => {
+    handleTestTranslation();
+  });
+
+  tsClearCacheBtn.addEventListener('click', () => {
+    handleClearTranslateCache();
+  });
+
+  tsSaveBtn.addEventListener('click', () => {
+    handleSaveTranslateConfig();
+  });
+
   tabMembersBtn.addEventListener('click', () => setDispatchTab('members'));
   tabBoardBtn.addEventListener('click', () => setDispatchTab('board'));
 
@@ -1265,9 +1681,14 @@
   });
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && activeView === 'dispatch') {
-      ev.preventDefault();
-      closeDispatchView();
+    if (ev.key === 'Escape') {
+      if (settingsOpen) {
+        ev.preventDefault();
+        closeTranslateSettings();
+      } else if (activeView === 'dispatch') {
+        ev.preventDefault();
+        closeDispatchView();
+      }
     }
   });
 
@@ -1282,6 +1703,7 @@
   window.addEventListener('resize', syncHotspotRect);
 
   // Initial layout & state sync
+  syncTranslateToggleUI();
   syncHotspotRect();
   updateHotspotAccessibility();
   renderDispatchSummaryBadges();

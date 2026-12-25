@@ -27,16 +27,133 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve as resolvePath, sep } from 'node:path';
+import { translator } from './translator.mjs';
 
 export const ARANARA_KEYS = ['arama', 'araraka', 'arapacati', 'arabalika', 'aramani', 'arafungus'];
 
 const ARANARA_META = {
-  arama: { key: 'arama', school: '生论派', aranaraName: '兰罗摩', darshan: '生论派 · 兰罗摩' },
-  araraka: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', darshan: '知论派 · 兰拉迦' },
-  arapacati: { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', darshan: '妙论派 · 兰帕卡提' },
-  arabalika: { key: 'arabalika', school: '因论派', aranaraName: '兰巴力迦', darshan: '因论派 · 兰巴力迦' },
-  aramani: { key: 'aramani', school: '素论派', aranaraName: '兰玛尼', darshan: '素论派 · 兰玛尼' },
-  arafungus: { key: 'arafungus', school: '巡林护卫', aranaraName: '护林小蕈兽', darshan: '巡林护卫 · 护林小蕈兽' },
+  arama: { key: 'arama', school: '生论派', aranaraName: '兰罗摩', darshan: '生论派 · 兰罗摩', defaultRole: '协作' },
+  araraka: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', darshan: '知论派 · 兰拉迦', defaultRole: '调研' },
+  arapacati: { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', darshan: '妙论派 · 兰帕卡提', defaultRole: '巧匠' },
+  arabalika: { key: 'arabalika', school: '因论派', aranaraName: '兰巴力迦', darshan: '因论派 · 兰巴力迦', defaultRole: '探路' },
+  aramani: { key: 'aramani', school: '素论派', aranaraName: '兰玛尼', darshan: '素论派 · 兰玛尼', defaultRole: '工程' },
+  arafungus: { key: 'arafungus', school: '巡林护卫', aranaraName: '护林小蕈兽', darshan: '巡林护卫 · 护林小蕈兽', defaultRole: '巡守' },
+};
+
+const EXACT_SWARM_IDENTITIES = {
+  coordinator: { key: 'arama', school: '生论派', aranaraName: '兰罗摩', roleZh: '协调' },
+  backend: { key: 'aramani', school: '素论派', aranaraName: '兰玛尼', roleZh: '后端' },
+  frontend: { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '前端' },
+  verifier: { key: 'aramani', school: '明论派', aranaraName: '兰伽卢', roleZh: '验收' },
+  qa: { key: 'aramani', school: '明论派', aranaraName: '兰伽卢', roleZh: '验收' },
+  test: { key: 'aramani', school: '明论派', aranaraName: '兰伽卢', roleZh: '验收' },
+  tester: { key: 'aramani', school: '明论派', aranaraName: '兰伽卢', roleZh: '验收' },
+  'aranara-art': { key: 'arapacati', school: '妙论派', aranaraName: '兰那库拉', roleZh: '美术' },
+  art: { key: 'arapacati', school: '妙论派', aranaraName: '兰那库拉', roleZh: '美术' },
+  artist: { key: 'arapacati', school: '妙论派', aranaraName: '兰那库拉', roleZh: '美术' },
+  monitor: { key: 'arafungus', school: '巡林护卫', aranaraName: '护林小蕈兽', roleZh: '巡守' },
+  narrator: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', roleZh: '记述' },
+  research: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', roleZh: '调研' },
+  researcher: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', roleZh: '调研' },
+  audit: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', roleZh: '调研' },
+  auditor: { key: 'araraka', school: '知论派', aranaraName: '兰拉迦', roleZh: '调研' },
+  browser: { key: 'arabalika', school: '因论派', aranaraName: '兰巴力迦', roleZh: '探路' },
+  explorer: { key: 'arabalika', school: '因论派', aranaraName: '兰巴力迦', roleZh: '探路' },
+};
+
+const EXACT_SUBAGENT_IDENTITIES = {
+  'idle pose illustrator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '待机绘师' },
+  'thinking pose illustrator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '思考绘师' },
+  'reading pose illustrator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '翻书绘师' },
+  'reading pose regenerator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '翻书重绘' },
+  'tool pose illustrator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '道具绘师' },
+  'writing pose illustrator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '书写绘师' },
+  'delegate pose illustrator': { key: 'arapacati', school: '妙论派', aranaraName: '兰帕卡提', roleZh: '派遣绘师' },
+  'heartflow silhouette artist': { key: 'arapacati', school: '妙论派', aranaraName: '兰那库拉', roleZh: '心流剪影' },
+};
+
+const ARANARA_KEY_ZH = {
+  arama: '兰罗摩',
+  araraka: '兰拉迦',
+  arapacati: '兰帕卡提',
+  arabalika: '兰巴力迦',
+  aramani: '兰玛尼',
+  arafungus: '护林小蕈兽',
+};
+
+const ROLE_TOKEN_ZH = {
+  coordinator: '协调',
+  backend: '后端',
+  frontend: '前端',
+  verifier: '验收',
+  verify: '验收',
+  qa: '验收',
+  tester: '测试',
+  test: '测试',
+  parser: '解析',
+  parse: '解析',
+  planner: '规划',
+  plan: '规划',
+  fixer: '修复',
+  fix: '修复',
+  docs: '文档',
+  doc: '文档',
+  documentation: '文档',
+  reviewer: '评审',
+  review: '评审',
+  security: '安全',
+  coder: '编码',
+  code: '编码',
+  codebase: '代码',
+  debugger: '调试',
+  debug: '调试',
+  builder: '构建',
+  build: '构建',
+  explorer: '探索',
+  explore: '探索',
+  browser: '探路',
+  web: '网页',
+  writer: '撰稿',
+  write: '撰稿',
+  writing: '书写',
+  artist: '美术',
+  art: '美术',
+  illustrator: '绘师',
+  regenerator: '重绘',
+  designer: '设计',
+  design: '设计',
+  researcher: '调研',
+  research: '调研',
+  auditor: '审计',
+  audit: '审计',
+  analyst: '分析',
+  analyzer: '分析',
+  investigator: '排查',
+  investigate: '排查',
+  ui: '界面',
+  ux: '交互',
+  api: '接口',
+  db: '数据库',
+  database: '数据库',
+  infra: '运维',
+  devops: '运维',
+  perf: '性能',
+  performance: '性能',
+  refactor: '重构',
+  migration: '迁移',
+  helper: '助手',
+  monitor: '巡守',
+  narrator: '记述',
+  translator: '译者',
+  idle: '待机',
+  thinking: '思考',
+  reading: '翻书',
+  tool: '道具',
+  delegate: '派遣',
+  silhouette: '剪影',
+  heartflow: '心流',
+  image: '绘景',
+  generator: '生成',
 };
 
 const STATUS_LABELS = {
@@ -527,7 +644,10 @@ export function classifyAranara({ name = '', role = '', typeName = '', isCoordin
   const lowerType = String(typeName || '').toLowerCase().trim();
   const combined = `${name} ${role} ${typeName}`.toLowerCase();
 
-  if (isSystem || /\b(monitor|narrator|watcher|guard|patrol|helper)\b|monitor-|narrator-|巡林|护卫|小蕈兽/.test(combined)) {
+  if (role === 'narrator' || /^narrator(?:-\d+)?$/i.test(String(name || '').trim())) {
+    return ARANARA_META.araraka;
+  }
+  if (isSystem || /\b(monitor|watcher|guard|patrol|helper)\b|monitor-|巡林|护卫|小蕈兽/.test(combined)) {
     return ARANARA_META.arafungus;
   }
   if (isCoordinator || role === 'coordinator') {
@@ -553,6 +673,105 @@ export function classifyAranara({ name = '', role = '', typeName = '', isCoordin
     return ARANARA_META.aramani;
   }
   return ARANARA_META.arama;
+}
+
+function normalizeGenericRoleZh(rawName, fallbackRole) {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed) return fallbackRole;
+  // Already contains Chinese characters: keep concise Chinese label directly
+  if (/[\u4E00-\u9FFF]/.test(trimmed)) {
+    const cleanZh = trimmed.replace(/[·•|()\[\]{}]+/g, ' ').trim();
+    return cleanZh.length > 8 ? cleanZh.slice(0, 8) : cleanZh;
+  }
+  // Split camelCase, hyphens, underscores, slashes, spaces
+  const tokens = trimmed
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+  const matched = [];
+  for (const tok of tokens) {
+    const zh = ROLE_TOKEN_ZH[tok];
+    if (zh && !matched.includes(zh)) {
+      matched.push(zh);
+      if (matched.length >= 2) break;
+    }
+  }
+  if (matched.length) {
+    const joined = matched.join('');
+    return joined.length <= 6 ? joined : matched[0];
+  }
+  return fallbackRole;
+}
+
+export function localizeAgentIdentity({ name = '', role = '', typeName = '', isCoordinator = false, isSystem = false } = {}) {
+  const raw = String(name || role || typeName || '').trim();
+  const rawLower = raw.toLowerCase();
+
+  // Check numbered copy suffix like "backend-2" or "research-1"
+  const numMatch = /^(.+?)-(\d+)$/.exec(raw);
+  const baseRaw = numMatch ? numMatch[1] : raw;
+  const baseLower = baseRaw.toLowerCase();
+  const numSuffix = numMatch ? numMatch[2] : '';
+
+  const build = ({ key, school, aranaraName, roleZh }) => ({
+    key,
+    school,
+    aranaraName,
+    darshan: `${school} · ${aranaraName}`,
+    roleZh: `${roleZh}${numSuffix}`,
+    displayName: `${aranaraName} · ${roleZh}${numSuffix}`,
+  });
+
+  // 1. Coordinator / explicit known swarm & role names
+  if (isCoordinator || role === 'coordinator' || baseLower === 'coordinator') {
+    return build(EXACT_SWARM_IDENTITIES.coordinator);
+  }
+  if (role === 'monitor' || baseLower === 'monitor') {
+    return build(EXACT_SWARM_IDENTITIES.monitor);
+  }
+  if (role === 'narrator' || baseLower === 'narrator') {
+    return build(EXACT_SWARM_IDENTITIES.narrator);
+  }
+  if (Object.hasOwn(EXACT_SWARM_IDENTITIES, baseLower)) {
+    return build(EXACT_SWARM_IDENTITIES[baseLower]);
+  }
+
+  // 2. Exact regular invoke_subagent roles
+  if (Object.hasOwn(EXACT_SUBAGENT_IDENTITIES, rawLower)) {
+    return build(EXACT_SUBAGENT_IDENTITIES[rawLower]);
+  }
+
+  // 3. "<Aranara> Aranara Illustrator/Artist" -> "<对应兰纳罗> · 绘师"
+  const aranaraIllust = /^(arama|araraka|arapacati|arabalika|aramani|arafungus)\s+aranara\s+(illustrator|artist|painter|designer)$/i.exec(raw);
+  if (aranaraIllust) {
+    const aKey = aranaraIllust[1].toLowerCase();
+    const aName = ARANARA_KEY_ZH[aKey] || '兰帕卡提';
+    return {
+      key: aKey,
+      school: '妙论派',
+      aranaraName: aName,
+      darshan: `妙论派 · ${aName}`,
+      roleZh: '绘师',
+      displayName: `${aName} · 绘师`,
+    };
+  }
+
+  // 4. Smart generic fallback preserving distinct lore names for verifier/art
+  const baseMeta = classifyAranara({ name: baseRaw, role, typeName, isCoordinator, isSystem });
+  let school = baseMeta.school;
+  let aranaraName = baseMeta.aranaraName;
+
+  if (/\b(verif|qa|test)\w*/i.test(`${baseRaw} ${role}`)) {
+    school = '明论派';
+    aranaraName = '兰伽卢';
+  } else if (/\b(art|artist|silhouette)\w*/i.test(`${baseRaw} ${role}`) && baseMeta.key === 'arapacati') {
+    aranaraName = '兰那库拉';
+  }
+
+  const roleZh = normalizeGenericRoleZh(baseRaw, baseMeta.defaultRole);
+  return build({ key: baseMeta.key, school, aranaraName, roleZh });
 }
 
 // ---------------------------------------------------------------------------
@@ -635,8 +854,8 @@ function describeToolCallZh(tc) {
     const target = unquote(args.name);
     if (act === 'add') return { text: oneLine(`召集成员 · ${target || '新成员'}`, 80), toolName: name };
     if (act === 'kill') return { text: oneLine(`收队成员 · ${target}`, 80), toolName: name };
-    if (act) return { text: oneLine(`协调 Swarm · ${act}${target ? ' ' + target : ''}`, 80), toolName: name };
-    return { text: '协调 Swarm 中', toolName: name };
+    if (act) return { text: oneLine(`协调蜂群 · ${act}${target ? ' ' + target : ''}`, 80), toolName: name };
+    return { text: '协调蜂群中', toolName: name };
   }
   if (name === 'code_search' || name === 'grep_search') {
     const q = unquote(args.Query || args.query);
@@ -1233,7 +1452,11 @@ function emptyCounts() {
 
 function emptyDispatch(conversationId) {
   const counts = emptyCounts();
-  const etag = createHash('sha1').update(`empty|${conversationId || ''}`).digest('hex').slice(0, 16);
+  const translation = translator.getStatus();
+  const etag = createHash('sha1')
+    .update(`empty|${conversationId || ''}|${translator.getRevision()}|${translation.pending}`)
+    .digest('hex')
+    .slice(0, 16);
   return {
     conversationId: conversationId || '',
     etag,
@@ -1241,6 +1464,7 @@ function emptyDispatch(conversationId) {
     hasSwarm: false,
     currentMember: null,
     counts,
+    translation,
     swarm: null,
     agents: [],
   };
@@ -1279,25 +1503,31 @@ function sortAgents(agents) {
   });
 }
 
-const snapshotCache = new Map(); // convId -> { at, data }
+const snapshotCache = new Map(); // cacheKey -> { at, rev, data }
 
-export function getDispatchSnapshot(convId) {
+export function getDispatchSnapshot(convId, { translate = true } = {}) {
   const cleanId = String(convId || '').trim();
   if (!cleanId || !isValidBrainId(cleanId)) {
     return emptyDispatch(cleanId);
   }
 
   const now = Date.now();
-  const cached = snapshotCache.get(cleanId);
-  if (cached && now - cached.at < SNAPSHOT_TTL_MS) {
+  const trRev = translate ? translator.getRevision() : 0;
+  const cacheKey = `${cleanId}\0${translate ? 'tr' : 'raw'}`;
+  const cached = snapshotCache.get(cacheKey);
+  if (cached && cached.rev === trRev && now - cached.at < SNAPSHOT_TTL_MS) {
     return cached.data;
   }
+
+  const trLookup = (text, priority, opts) => (translate ? translator.lookupOrEnqueue(text, { priority, ...opts }) : '');
+  const trCachedOnly = (text) => (translate ? translator.lookupCachedOnly(text) : '');
+  const boardBudget = translate ? translator.getBoardBudget() : { maxMessages: 0, maxChars: 0 };
 
   const resolved = resolveSwarmForConv(cleanId);
   const appData = resolved.appData || locateBrainAppData(cleanId);
   if (!appData) {
     const empty = emptyDispatch(cleanId);
-    lruSet(snapshotCache, cleanId, { at: now, data: empty }, 32);
+    lruSet(snapshotCache, cacheKey, { at: now, rev: trRev, data: empty }, 64);
     return empty;
   }
 
@@ -1328,25 +1558,25 @@ export function getDispatchSnapshot(convId) {
     const { view, statKey: vKey } = readViewJson(appData, swarmId, narratorConvId);
     viewStatKey = vKey;
 
-    // Pre-classify each member for board message enrichment
-    const memberAranara = new Map();
+    // Pre-localize each member for board message enrichment & memberNames map
+    const memberIdentity = new Map();
+    const memberNames = {};
     for (const name of names) {
       const m = membersMap[name];
       const role = roleOf(name, m);
-      memberAranara.set(
+      const idInfo = localizeAgentIdentity({
         name,
-        classifyAranara({
-          name,
-          role,
-          isCoordinator: role === 'coordinator',
-          isSystem: isRoleWorker(name, m),
-        })
-      );
+        role,
+        isCoordinator: role === 'coordinator',
+        isSystem: isRoleWorker(name, m),
+      });
+      memberIdentity.set(name, idInfo);
+      memberNames[name] = idInfo.displayName;
     }
 
     // Parse board messages + per-member stats
-    const postStats = new Map(); // name -> { posts, lastPostSeq, lastPostTime, lastPostTs, lastDoneSeq, lastDoneText }
-    const lastMentionedSeq = new Map(); // name -> seq
+    const postStats = new Map();
+    const lastMentionedSeq = new Map();
     const channelSet = new Set([MAIN]);
     const parsedMsgs = [];
 
@@ -1360,14 +1590,18 @@ export function getDispatchSnapshot(convId) {
       const isControl = Boolean(m.control && typeof m.control === 'object' && !Array.isArray(m.control));
       channelSet.add(channel);
 
+      const aInfo = memberIdentity.get(agent) || localizeAgentIdentity({ name: agent });
+
       if (isControl) {
         parsedMsgs.push({
           seq,
           agent,
-          aranara: memberAranara.get(agent)?.key || 'arama',
-          darshan: memberAranara.get(agent)?.darshan || ARANARA_META.arama.darshan,
+          agentDisplayName: aInfo.displayName,
+          aranara: aInfo.key,
+          darshan: aInfo.darshan,
           channel,
           text,
+          textZh: '',
           time,
           ts,
           mentions: [],
@@ -1410,14 +1644,15 @@ export function getDispatchSnapshot(convId) {
         }
       }
 
-      const aMeta = memberAranara.get(agent) || classifyAranara({ name: agent });
       parsedMsgs.push({
         seq,
         agent,
-        aranara: aMeta.key,
-        darshan: aMeta.darshan,
+        agentDisplayName: aInfo.displayName,
+        aranara: aInfo.key,
+        darshan: aInfo.darshan,
         channel,
         text,
+        textZh: '',
         time,
         ts,
         mentions,
@@ -1438,7 +1673,7 @@ export function getDispatchSnapshot(convId) {
       const role = roleOf(name, m);
       const isCoordinator = role === 'coordinator';
       const isSystem = isRoleWorker(name, m);
-      const aMeta = memberAranara.get(name) || ARANARA_META.arama;
+      const aInfo = memberIdentity.get(name) || localizeAgentIdentity({ name, role, isCoordinator, isSystem });
       const tr = memberConvId ? summarizeTranscript(appData, memberConvId) : null;
       const failure = stepFailure(tr, now);
       const ps = postStats.get(name) || {
@@ -1508,12 +1743,19 @@ export function getDispatchSnapshot(convId) {
       const updatedAt = Math.max(tr?.mtime || 0, ps.lastPostTs || 0);
       if (updatedAt > maxUpdatedAt) maxUpdatedAt = updatedAt;
 
+      const isActiveStatus = status === 'working' || status === 'needs_you' || status === 'waiting';
+      const activityZh = trLookup(activity, isActiveStatus ? 82 : 55);
+      const taskZh = !activity && taskText ? trLookup(taskText, 38) : '';
+      const replyAskZh = status === 'needs_you' && tr?.replyAsk ? trLookup(tr.replyAsk, 86) : '';
+      const errorDetailZh = status === 'error' && failure?.text ? trLookup(failure.text, 84) : '';
+
       agents.push({
         id: `swarm:${name}`,
         kind: 'swarm',
-        kindLabel: isCoordinator ? '协调者' : isSystem ? '巡林护卫' : 'Swarm',
+        kindLabel: isCoordinator ? '协调者' : isSystem ? '巡林护卫' : '蜂群',
         name,
-        displayName: name,
+        rawName: name,
+        displayName: aInfo.displayName,
         role,
         typeName: '',
         conversationId: memberConvId,
@@ -1521,17 +1763,19 @@ export function getDispatchSnapshot(convId) {
         isCurrent: memberConvId === cleanId,
         isCoordinator,
         isSystem,
-        aranara: aMeta.key,
-        spriteUrl: `/aranara/${aMeta.key}`,
-        darshan: aMeta.darshan,
-        darshanSchool: aMeta.school,
-        aranaraName: aMeta.aranaraName,
+        aranara: aInfo.key,
+        spriteUrl: `/aranara/${aInfo.key}`,
+        darshan: aInfo.darshan,
+        darshanSchool: aInfo.school,
+        aranaraName: aInfo.aranaraName,
         status,
         statusLabel: failure?.kind === 'quota' ? '额度不足' : STATUS_LABELS[status] || status,
         activity,
+        activityZh,
         activityKind,
         toolName,
         task: taskText,
+        taskZh,
         stepCount: tr?.steps || 0,
         unread,
         posts: ps.posts,
@@ -1539,19 +1783,30 @@ export function getDispatchSnapshot(convId) {
         model: typeof m.model === 'string' ? m.model : '',
         wakeMode,
         replyAsk: tr?.replyAsk || '',
+        replyAskZh,
         errorDetail: failure?.text || '',
+        errorDetailZh,
         updatedAt,
       });
     }
 
-    // Build plan goal & threads with live doneCount
+    // Build plan goal & threads with live doneCount + Chinese translations
     let goal = null;
     if (plan?.goal && typeof plan.goal === 'object') {
       const title = typeof plan.goal.title === 'string' ? plan.goal.title.trim() : '';
       const line = typeof plan.goal.line === 'string' ? plan.goal.line.trim() : '';
-      if (title || line) goal = { title: title || roster?.title || '', line };
+      if (title || line) {
+        const finalTitle = title || roster?.title || '';
+        goal = {
+          title: finalTitle,
+          titleZh: trLookup(finalTitle, 100),
+          line,
+          lineZh: trLookup(line, 98),
+        };
+      }
     } else if (typeof view?.headline === 'string' && view.headline.trim()) {
-      goal = { title: view.headline.trim(), line: '' };
+      const hl = view.headline.trim();
+      goal = { title: hl, titleZh: trLookup(hl, 100), line: '', lineZh: '' };
     }
 
     const threads = Array.isArray(plan?.threads)
@@ -1566,10 +1821,14 @@ export function getDispatchSnapshot(convId) {
                 doneCount++;
               }
             }
+            const tTitle = typeof t.title === 'string' ? t.title : '';
+            const tGoal = typeof t.goal === 'string' ? t.goal : '';
             return {
               id: typeof t.id === 'string' ? t.id : '',
-              title: typeof t.title === 'string' ? t.title : '',
-              goal: typeof t.goal === 'string' ? t.goal : '',
+              title: tTitle,
+              titleZh: trLookup(tTitle, 92),
+              goal: tGoal,
+              goalZh: boardBudget.maxChars >= 1000 ? trLookup(tGoal, 88) : trCachedOnly(tGoal),
               tasks: taskNames,
               doneCount,
               totalCount: taskNames.length,
@@ -1586,17 +1845,40 @@ export function getDispatchSnapshot(convId) {
           }
         : null;
 
+    // Translate visible latest board messages within smart provider budget
+    // (auto: latest 10 non-control messages clipped cleanly to preview; ollama/openai: latest 30 full)
+    const visibleMsgs = parsedMsgs.slice(-BOARD_MAX_MESSAGES);
+    let enqueuedBoard = 0;
+    for (let i = visibleMsgs.length - 1; i >= 0; i--) {
+      const msg = visibleMsgs[i];
+      if (msg.isControl) continue;
+      if (enqueuedBoard < boardBudget.maxMessages) {
+        const prio = 70 - enqueuedBoard;
+        msg.textZh = trLookup(msg.text, prio, { maxChars: boardBudget.maxChars });
+        enqueuedBoard++;
+      } else {
+        msg.textZh = trCachedOnly(msg.text);
+      }
+    }
+
+    const headline = typeof view?.headline === 'string' ? view.headline : '';
+    const swarmTitle = roster?.title || goal?.title || '蜂群协作';
+    const swarmTitleZh = goal?.title && goal.title === swarmTitle ? goal.titleZh : trLookup(swarmTitle, 96);
+
     swarmObj = {
       id: swarmId,
-      title: roster?.title || goal?.title || 'Swarm 协作',
+      title: swarmTitle,
+      titleZh: swarmTitleZh,
       head,
       channels: [...channelSet],
+      memberNames,
       goal,
       tasks: planTasks,
       threads,
-      headline: typeof view?.headline === 'string' ? view.headline : '',
+      headline,
+      headlineZh: headline ? trLookup(headline, 95) : '',
       phase,
-      messages: parsedMsgs.slice(-BOARD_MAX_MESSAGES),
+      messages: visibleMsgs,
     };
   }
 
@@ -1634,9 +1916,9 @@ export function getDispatchSnapshot(convId) {
       status = 'working';
     }
 
-    const displayName = s.role || s.typeName || '子代理';
-    const aMeta = classifyAranara({
-      name: displayName,
+    const rawName = s.role || s.typeName || '子代理';
+    const aInfo = localizeAgentIdentity({
+      name: rawName,
       role: s.role,
       typeName: s.typeName,
       isCoordinator: false,
@@ -1664,12 +1946,17 @@ export function getDispatchSnapshot(convId) {
     const updatedAt = Math.max(tr?.mtime || 0, s.repliedAt || 0, s.createdAt || 0);
     if (updatedAt > maxUpdatedAt) maxUpdatedAt = updatedAt;
 
+    const activityZh = trLookup(activity, status === 'working' ? 80 : 48);
+    const taskZh = !activity && s.promptPreview ? trLookup(s.promptPreview, 25) : '';
+    const errorDetailZh = status === 'error' && (failure?.text || s.createError) ? trLookup(failure?.text || s.createError, 75) : '';
+
     agents.push({
-      id: subConvId ? `subagent:${subConvId}` : `subagent:${s.pendingId || displayName}`,
+      id: subConvId ? `subagent:${subConvId}` : `subagent:${s.pendingId || rawName}`,
       kind: 'subagent',
       kindLabel: '子代理',
-      name: displayName,
-      displayName,
+      name: rawName,
+      rawName,
+      displayName: aInfo.displayName,
       role: s.role || 'subagent',
       typeName: s.typeName || '',
       conversationId: subConvId,
@@ -1677,17 +1964,19 @@ export function getDispatchSnapshot(convId) {
       isCurrent: false,
       isCoordinator: false,
       isSystem: false,
-      aranara: aMeta.key,
-      spriteUrl: `/aranara/${aMeta.key}`,
-      darshan: aMeta.darshan,
-      darshanSchool: aMeta.school,
-      aranaraName: aMeta.aranaraName,
+      aranara: aInfo.key,
+      spriteUrl: `/aranara/${aInfo.key}`,
+      darshan: aInfo.darshan,
+      darshanSchool: aInfo.school,
+      aranaraName: aInfo.aranaraName,
       status,
       statusLabel: failure?.kind === 'quota' ? '额度不足' : STATUS_LABELS[status] || status,
       activity,
+      activityZh,
       activityKind,
       toolName,
       task: s.promptPreview,
+      taskZh,
       stepCount: tr?.steps || 0,
       unread: 0,
       posts: 0,
@@ -1695,13 +1984,17 @@ export function getDispatchSnapshot(convId) {
       model: '',
       wakeMode: '',
       replyAsk: '',
+      replyAskZh: '',
       errorDetail: failure?.text || s.createError || '',
+      errorDetailZh,
       updatedAt,
     });
   }
 
   sortAgents(agents);
   const counts = computeCounts(agents);
+  const translation = translator.getStatus();
+  const finalRev = translator.getRevision();
 
   const hashInput = [
     cleanId,
@@ -1709,7 +2002,8 @@ export function getDispatchSnapshot(convId) {
     currentMember || '',
     swarmObj ? `${swarmObj.id}|${swarmObj.title}|${swarmObj.head}|${boardStatKey}|${planStatKey}|${viewStatKey}` : '',
     `${counts.total}:${counts.working}:${counts.waiting}:${counts.needsYou}:${counts.done}:${counts.error}:${counts.killed}:${counts.canceled}:${counts.systemTotal}`,
-    agents.map((a) => `${a.id}|${a.status}|${a.activity}|${a.toolName}|${a.stepCount}|${a.unread}|${a.posts}|${a.updatedAt}`).join(';'),
+    `${finalRev}:${translation.enabled ? 1 : 0}:${translation.provider}:${translation.pending}:${translation.cached}:${translation.lastError}`,
+    agents.map((a) => `${a.id}|${a.status}|${a.activity}|${a.activityZh}|${a.toolName}|${a.stepCount}|${a.unread}|${a.posts}|${a.updatedAt}`).join(';'),
   ].join('\n');
 
   const etag = createHash('sha1').update(hashInput).digest('hex').slice(0, 16);
@@ -1721,16 +2015,17 @@ export function getDispatchSnapshot(convId) {
     hasSwarm: Boolean(swarmObj),
     currentMember,
     counts,
+    translation,
     swarm: swarmObj,
     agents,
   };
 
-  lruSet(snapshotCache, cleanId, { at: now, data }, 32);
+  lruSet(snapshotCache, cacheKey, { at: now, rev: finalRev, data }, 64);
   return data;
 }
 
 export function getDispatchSummary(convId) {
-  const snap = getDispatchSnapshot(convId);
+  const snap = getDispatchSnapshot(convId, { translate: false });
   const c = snap.counts;
   const summary = {
     hasSwarm: snap.hasSwarm,
