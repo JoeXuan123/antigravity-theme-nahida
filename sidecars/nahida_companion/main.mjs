@@ -4,15 +4,18 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
+import { ARANARA_KEYS, getDispatchSnapshot, getDispatchSummary, isValidBrainId } from './dispatch_data.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = join(__dirname, 'assets');
+const ARANARA_ASSETS_DIR = join(ASSETS_DIR, 'aranara');
 const STATE_DIR = join(homedir(), '.gemini', 'antigravity', 'nahida_companion_state');
 
 const POSES = ['idle', 'thinking', 'reading', 'tool', 'writing', 'delegate'];
 
 const DELEGATE_TOOLS = new Set([
   'invoke_subagent', 'define_subagent', 'run_workflow', 'swarm', 'send_message',
+  'post_message', 'swarm_wait',
 ]);
 
 const READ_TOOLS = new Set([
@@ -54,6 +57,24 @@ function classifyToolName(rawName, args) {
   }
   const lower = name.toLowerCase();
   if (DELEGATE_TOOLS.has(lower)) {
+    if (lower === 'post_message') {
+      return {
+        pose: 'delegate',
+        label: '派遣协助中',
+        detail: '向兰那罗留言板同步协作进展',
+        quote: '把消息发到兰那罗留言板啦，伙伴们马上就会收到哦～',
+        toolName: display,
+      };
+    }
+    if (lower === 'swarm_wait') {
+      return {
+        pose: 'delegate',
+        label: '派遣协助中',
+        detail: '在留言板守候兰那罗与学者回音',
+        quote: '兰那罗和各学派的伙伴正在忙碌，我们静候好消息吧～',
+        toolName: display,
+      };
+    }
     const role = String(args?.Role || args?.role || args?.TypeName || '').replace(/^"|"$/g, '').trim();
     const labelSuffix = role ? ` → ${role.slice(0, 26)}` : '';
     return {
@@ -93,6 +114,7 @@ function classifyToolName(rawName, args) {
 
 function safeId(raw) {
   const s = String(raw || '').trim();
+  if (isValidBrainId(s)) return s;
   return /^[a-zA-Z0-9._-]{4,128}$/.test(s) ? s : '';
 }
 
@@ -218,7 +240,30 @@ function deriveFromTranscript(convId) {
     }
   }
 
-  // If USER_INPUT or finished GENERIC tool result is newest, the model is thinking
+  // If USER_INPUT or finished GENERIC tool result is newest, check if parked on swarm_wait else model is thinking
+  if (last.type === 'GENERIC' && last.status === 'DONE') {
+    for (let i = steps.length - 2; i >= 0; i--) {
+      const s = steps[i];
+      if (s.type === 'PLANNER_RESPONSE') {
+        if (Array.isArray(s.tool_calls) && s.tool_calls.some((tc) => tc?.name === 'swarm_wait')) {
+          return {
+            conversationId: convId,
+            pose: 'delegate',
+            label: '派遣协助中',
+            detail: '在留言板守候兰那罗与学者回音',
+            quote: '兰那罗和各学派的伙伴正在忙碌，我们静候好消息吧～',
+            toolName: 'swarm_wait',
+            event: 'TranscriptSwarmWait',
+            source: 'transcript',
+            updatedAt: mtimeMs,
+            isTurnDone: false,
+          };
+        }
+        break;
+      }
+    }
+  }
+
   if (last.type === 'USER_INPUT' || (last.type === 'GENERIC' && last.status === 'DONE')) {
     return {
       conversationId: convId,
@@ -315,6 +360,57 @@ function findPoseAsset(pose) {
   return null;
 }
 
+function findAranaraAsset(key) {
+  for (const ext of ['.webp', '.png', '.jpg', '.jpeg']) {
+    const p = join(ARANARA_ASSETS_DIR, `${key}${ext}`);
+    if (existsSync(p)) {
+      const mime = ext === '.webp' ? 'image/webp' : ext === '.png' ? 'image/png' : 'image/jpeg';
+      return { path: p, mime };
+    }
+  }
+  return null;
+}
+
+const ARANARA_SVG_PALETTE = {
+  arama: { bg: '#ECFBF3', hat: '#6ED49B', hatDark: '#3FA46E', accent: '#FFE680', body: '#FFFDF6' },
+  araraka: { bg: '#E9FAF3', hat: '#43B987', hatDark: '#267D59', accent: '#A3F7D0', body: '#FCFFF9' },
+  arapacati: { bg: '#F2FBF0', hat: '#E8C96B', hatDark: '#B99238', accent: '#8FE5B2', body: '#FFFDF7' },
+  arabalika: { bg: '#E7F9F8', hat: '#48B8B0', hatDark: '#267A74', accent: '#A8F2EA', body: '#FAFFFE' },
+  aramani: { bg: '#EEFBEC', hat: '#82D15E', hatDark: '#4D9634', accent: '#B8F78A', body: '#FCFFF8' },
+  arafungus: { bg: '#E9FBF9', hat: '#74D6CE', hatDark: '#3E9A94', accent: '#D6FFF8', body: '#F8FFFE' },
+};
+
+function renderAranaraFallbackSvg(key) {
+  const c = ARANARA_SVG_PALETTE[key] || ARANARA_SVG_PALETTE.arama;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="${c.bg}"/>
+    </radialGradient>
+  </defs>
+  <rect width="160" height="160" rx="80" fill="url(#bg)"/>
+  <circle cx="34" cy="40" r="4" fill="${c.accent}" opacity="0.85"/>
+  <circle cx="128" cy="48" r="3" fill="${c.hat}" opacity="0.7"/>
+  <circle cx="122" cy="116" r="3.5" fill="${c.accent}" opacity="0.8"/>
+  <!-- Cute storybook Aranara body -->
+  <ellipse cx="80" cy="103" rx="34" ry="30" fill="${c.body}" stroke="#6B5E4C" stroke-width="3"/>
+  <!-- Little stub arms -->
+  <ellipse cx="47" cy="104" rx="8" ry="6" fill="${c.body}" stroke="#6B5E4C" stroke-width="2.6"/>
+  <ellipse cx="113" cy="104" rx="8" ry="6" fill="${c.body}" stroke="#6B5E4C" stroke-width="2.6"/>
+  <!-- Leaf cap -->
+  <path d="M36 86 C40 48, 120 48, 124 86 C106 76, 54 76, 36 86 Z" fill="${c.hat}" stroke="#6B5E4C" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 56 C80 34, 96 24, 108 32 C98 44, 88 50, 80 56 Z" fill="${c.hatDark}" stroke="#6B5E4C" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Gentle smiling face -->
+  <circle cx="68" cy="98" r="3.4" fill="#4A4238"/>
+  <circle cx="92" cy="98" r="3.4" fill="#4A4238"/>
+  <ellipse cx="60" cy="105" rx="4.5" ry="2.5" fill="#F8B5B5" opacity="0.65"/>
+  <ellipse cx="100" cy="105" rx="4.5" ry="2.5" fill="#F8B5B5" opacity="0.65"/>
+  <path d="M74 103 Q80 110 86 103" fill="none" stroke="#4A4238" stroke-width="2.6" stroke-linecap="round"/>
+</svg>`;
+}
+
 const app = new SidecarApp();
 
 app.page('/', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
@@ -340,18 +436,58 @@ for (const pose of POSES) {
   }, 'GET');
 }
 
+for (const key of ARANARA_KEYS) {
+  app.api(`/aranara/${key}`, () => {
+    const asset = findAranaraAsset(key);
+    if (asset) {
+      return new Response(readFileSync(asset.path), {
+        contentType: asset.mime,
+        headers: { 'Cache-Control': 'private, max-age=3600' },
+      });
+    }
+    return new Response(renderAranaraFallbackSvg(key), {
+      contentType: 'image/svg+xml; charset=utf-8',
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+  }, 'GET');
+}
+
+app.api('/favicon.ico', () => {
+  const asset = findAranaraAsset('arama');
+  if (asset) {
+    return new Response(readFileSync(asset.path), {
+      contentType: asset.mime,
+      headers: { 'Cache-Control': 'private, max-age=3600' },
+    });
+  }
+  return new Response(renderAranaraFallbackSvg('arama'), {
+    contentType: 'image/svg+xml; charset=utf-8',
+    headers: { 'Cache-Control': 'no-cache' },
+  });
+}, 'GET');
+
+app.api('/api/dispatch', (data) => {
+  const convId = safeId(data.conversationId || app.config.conversationId || '');
+  const snap = getDispatchSnapshot(convId);
+  if (data.etag && data.etag === snap.etag) {
+    return { conversationId: snap.conversationId, unchanged: true, etag: snap.etag };
+  }
+  return snap;
+}, 'GET');
+
 app.api('/api/state', (data) => {
   const convId = safeId(data.conversationId || app.config.conversationId || '');
   const state = resolveState(convId);
+  const { summary: dispatchSummary, key: dispatchKey } = getDispatchSummary(convId);
   const etag = createHash('sha1')
-    .update(`${state.conversationId}|${state.pose}|${state.event}|${state.detail}|${state.updatedAt}`)
+    .update(`${state.conversationId}|${state.pose}|${state.event}|${state.detail}|${state.updatedAt}|${dispatchKey}`)
     .digest('hex')
     .slice(0, 16);
 
   if (data.etag && data.etag === etag) {
     return { unchanged: true, etag };
   }
-  return { ...state, etag };
+  return { ...state, dispatchSummary, etag };
 }, 'GET');
 
 app.run();

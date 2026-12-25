@@ -22,6 +22,7 @@ const THINK_TOOLS = new Set([
 
 const DELEGATE_TOOLS = new Set([
   'invoke_subagent', 'define_subagent', 'run_workflow', 'swarm', 'send_message',
+  'post_message', 'swarm_wait',
 ]);
 
 function pickDarshanSquad(rawName, args) {
@@ -29,6 +30,22 @@ function pickDarshanSquad(rawName, args) {
   const typeName = String(args?.TypeName || args?.typeName || '').trim();
   const role = String(args?.Role || args?.role || args?.Description || args?.name || '').trim();
   const text = `${typeName} ${role}`.toLowerCase();
+
+  if (lowerTool === 'post_message') {
+    return {
+      squad: '兰那罗留言板',
+      detail: '向兰那罗留言板同步协作进展',
+      quote: '把消息发到兰那罗留言板啦，伙伴们马上就会收到哦～',
+    };
+  }
+
+  if (lowerTool === 'swarm_wait') {
+    return {
+      squad: '兰那罗协作小队',
+      detail: '在留言板守候兰那罗与学者回音',
+      quote: '兰那罗和各学派的伙伴正在忙碌，我们静候好消息吧～',
+    };
+  }
 
   if (lowerTool === 'swarm' || lowerTool === 'run_workflow') {
     const taskLabel = role ? ` → ${role.slice(0, 28)}` : '';
@@ -216,12 +233,18 @@ function mapEventToState(payload, prev) {
     }
     case 'PostToolUse': {
       const toolName = String(payload?.toolCall?.name || '');
-      if (DELEGATE_TOOLS.has(toolName.toLowerCase())) {
+      const lower = toolName.toLowerCase();
+      if (DELEGATE_TOOLS.has(lower)) {
         const dispatch = pickDarshanSquad(toolName, payload?.toolCall?.args || {});
+        const postDetail = lower === 'swarm_wait'
+          ? '正在等待留言板上的伙伴回音'
+          : lower === 'post_message'
+            ? '已向兰那罗留言板传达消息'
+            : `已派出 ${dispatch.squad} 执行中`;
         return {
           pose: 'delegate',
           label: '派遣协助中',
-          detail: `已派出 ${dispatch.squad} 执行中`,
+          detail: postDetail,
           quote: dispatch.quote,
           toolName,
           delegatedUntil: now + 4500,

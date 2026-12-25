@@ -23,13 +23,21 @@
 | 查阅资料 | 读文件、搜索、查看资源等工具 | 📖 翻阅典籍 |
 | 执行工具 | 运行命令、调用通用工具等 | 🔮 摆弄道具 |
 | 编写起草 | 写文件、修改代码、更新步骤等工具 | ✒️ 运笔起草 |
-| **派遣子代理** | `invoke_subagent` / `run_workflow` / `swarm` / 后台子任务运行中 | 🌱 **派遣兰那罗与须弥六大学派**（按子代理角色自动播报知论/因论/妙论/素论/明论/生论派学者与兰那罗） |
+| **派遣子代理** | `invoke_subagent` / `run_workflow` / `swarm` / `post_message` / `swarm_wait` / 后台子任务运行中 | 🌱 **派遣兰那罗与须弥六大学派**（按子代理角色自动播报知论/因论/妙论/素论/明论/生论派学者与兰那罗） |
 | 待机休整 | `SessionStart` / `Stop`（全部任务结束） | 🌿 心流宁静 |
 
 - **全对话便捷入口**：
   - 每个新对话开启时通过 `SessionStart` 自动附带一行零上下文消耗的一键开关链接；
   - 支持在任意对话输入 `/nahida` 或说「打开纳西妲」直接唤出面板；
-  - 面板底部自带 6 个动作手动预览按钮与「自动跟随」开关，并按对话 ID 隔离多对话状态。
+  - 面板底部自带 6 个动作手动预览按钮与「自动跟随」开关，并按对话 ID 隔离多对话状态；存在活跃子代理或 Swarm 成员时，底部 `🌱 派遣` 按钮会实时显示活跃数量徽章。
+
+### 3. 兰纳罗派遣总览（`v1.2.0` 新增）
+- **可点击兰纳罗光环**：当面板处于 `delegate`（派遣）动作（实时同步或手动预览均可）时，立绘右侧兰那罗与须弥学派徽章光环会自动对齐显示柔和的草元素流光可点击热区，点击即可平滑进入面板内集成的 **「兰纳罗派遣总览」** 视图（点击 `← 返回纳西妲` 或按 `Esc` 随时返回）。
+- **统一追踪 `/swarm` 与常规 `invoke_subagent` 子代理**：
+  - 自动发现当前对话所属的 Swarm（无论当前对话是协调者还是任意成员）与常规 `invoke_subagent` 子代理，自动去重且严格只读；
+  - 支持 **6 款统一绘本风兰那罗立绘** 按角色语义映射六大学派与巡林护卫：`arama`（生论派 · 兰罗摩 / 协调者与通用）、`araraka`（知论派 · 兰拉迦 / 调研与审计）、`arapacati`（妙论派 · 兰帕卡提 / 美术与前端 UI）、`arabalika`（因论派 · 兰巴力迦 / 网页与探索）、`aramani`（素论派 · 兰玛尼 / 代码、后端与测试验证）、`arafungus`（巡林护卫 · 护林小蕈兽 / `monitor` 与助手）；
+  - 实时呈现每个成员的 **状态动效**（`working` 跃动星芒、`waiting` 轻晃打盹 `Zzz`、`needs_you` 翠金呼唤光环、`done` 柔光完成徽章、`error` / `killed` / `canceled` 柔和状态提示）、**当前正在执行的具体步骤**、步数与未读计数；点击卡片即可通过侧边栏原生跳转一键打开对应子代理对话；
+  - 在 `/swarm` 模式下同步展示 **Swarm 目标与线程进度卡片**（读取 `plan.json` / `view.json`），并提供 **`🌱 兰纳罗成员` / `📜 留言板`** 切换标签页，实时呈现带兰那罗头像、`@提及` 与 `[done]` 标记的协作留言板。
 
 ---
 
@@ -118,10 +126,12 @@ git -C "$env:USERPROFILE\.gemini\config\plugins\nahida-heartflow" pull --ff-only
 │       ├── sidecar.json
 │       ├── package.json
 │       ├── main.mjs
+│       ├── dispatch_data.mjs          # Swarm 与子代理实时状态/留言板只读聚合模块
 │       ├── index.html
 │       ├── styles.css
 │       ├── app.js
-│       └── assets/                    # 6 套动作立绘（WebP）
+│       └── assets/                    # 6 套纳西妲动作立绘（WebP）
+│           └── aranara/               # 6 套绘本风兰那罗立绘（arama/araraka/arapacati/arabalika/aramani/arafungus）
 ├── skills/
 │   └── nahida/SKILL.md                # /nahida 快捷唤出技能
 └── rules/

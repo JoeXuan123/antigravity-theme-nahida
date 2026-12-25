@@ -4,10 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>纳西妲 · 心流陪伴</title>
+  <link rel="icon" href="/aranara/arama" type="image/webp" />
   <script src="/preload.js"></script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body data-pose="idle">
+<body data-pose="idle" data-view="stage">
   <!-- Ambient Dendro Heartflow Background Layer -->
   <div class="ambient-layer" aria-hidden="true">
     <div class="aura-orb aura-top"></div>
@@ -38,78 +39,200 @@
   </div>
 
   <main class="panel-shell">
-    <!-- Top Header -->
-    <header class="top-bar">
-      <div class="brand-group">
-        <span class="state-dot" id="stateDot"></span>
-        <div class="brand-text">
-          <h1 class="title">纳西妲 · 心流</h1>
-          <span class="subtitle" id="syncBadge">实时跟随对话状态</span>
+    <!-- ==================== STAGE VIEW ==================== -->
+    <div class="view-stage" id="stageView">
+      <!-- Top Header -->
+      <header class="top-bar">
+        <div class="brand-group">
+          <span class="state-dot" id="stateDot"></span>
+          <div class="brand-text">
+            <h1 class="title">纳西妲 · 心流</h1>
+            <span class="subtitle" id="syncBadge">实时跟随对话状态</span>
+          </div>
         </div>
-      </div>
-      <button type="button" class="auto-chip is-active" id="autoBtn" title="切换自动跟随 AI 状态或手动预览动作">
-        <span class="chip-pulse"></span>
-        <span id="autoBtnText">自动跟随</span>
-      </button>
-    </header>
+        <button type="button" class="auto-chip is-active" id="autoBtn" title="切换自动跟随 AI 状态或手动预览动作">
+          <span class="chip-pulse"></span>
+          <span id="autoBtnText">自动跟随</span>
+        </button>
+      </header>
 
-    <!-- Main Character Stage (Preloaded 5-pose crossfade sprite stack) -->
-    <section class="stage-card" aria-live="polite">
-      <div class="state-halo" aria-hidden="true"></div>
-      <div class="ring-decor" aria-hidden="true"></div>
+      <!-- Main Character Stage (Preloaded 6-pose crossfade sprite stack) -->
+      <section class="stage-card" aria-live="polite">
+        <div class="state-halo" aria-hidden="true"></div>
+        <div class="ring-decor" aria-hidden="true"></div>
 
-      <div class="sprite-frame" id="spriteFrame">
-        <img class="pose-img is-active" data-pose="idle" src="/pose/idle" alt="纳西妲待机" draggable="false" />
-        <img class="pose-img" data-pose="thinking" src="/pose/thinking" alt="纳西妲思考" draggable="false" />
-        <img class="pose-img" data-pose="reading" src="/pose/reading" alt="纳西妲翻书" draggable="false" />
-        <img class="pose-img" data-pose="tool" src="/pose/tool" alt="纳西妲摆弄道具" draggable="false" />
-        <img class="pose-img" data-pose="writing" src="/pose/writing" alt="纳西妲起草书写" draggable="false" />
-        <img class="pose-img" data-pose="delegate" src="/pose/delegate" alt="纳西妲派遣兰那罗与须弥学者" draggable="false" />
-      </div>
+        <div class="sprite-frame" id="spriteFrame">
+          <img class="pose-img is-active" data-pose="idle" src="/pose/idle" alt="纳西妲待机" draggable="false" />
+          <img class="pose-img" data-pose="thinking" src="/pose/thinking" alt="纳西妲思考" draggable="false" />
+          <img class="pose-img" data-pose="reading" src="/pose/reading" alt="纳西妲翻书" draggable="false" />
+          <img class="pose-img" data-pose="tool" src="/pose/tool" alt="纳西妲摆弄道具" draggable="false" />
+          <img class="pose-img" data-pose="writing" src="/pose/writing" alt="纳西妲起草书写" draggable="false" />
+          <img class="pose-img" data-pose="delegate" id="delegateImg" src="/pose/delegate" alt="纳西妲派遣兰那罗与须弥学者" draggable="false" />
 
-      <!-- Floating Status Pill & Nahida Quote -->
-      <div class="status-overlay">
-        <div class="status-pill">
-          <span class="status-tag" id="statusLabel">心流宁静</span>
-          <span class="status-sep">·</span>
-          <span class="status-detail" id="statusDetail">等待你的下一条指令</span>
+          <!-- Pixel-exact overlay synced to rendered delegate.webp rect -->
+          <div class="hotspot-layer" id="hotspotLayer">
+            <button
+              type="button"
+              class="aranara-hotspot"
+              id="aranaraHotspot"
+              aria-label="打开兰纳罗派遣总览"
+              title="点击查看兰纳罗派遣总览"
+              tabindex="-1"
+              aria-hidden="true"
+            >
+              <span class="hotspot-aura" aria-hidden="true"></span>
+              <span class="hotspot-pulse" aria-hidden="true"></span>
+              <svg class="hotspot-ring-svg" viewBox="0 0 100 136" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="hsRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#8DF2B5" stop-opacity="0.92"/>
+                    <stop offset="50%" stop-color="#FFF4B5" stop-opacity="0.88"/>
+                    <stop offset="100%" stop-color="#2BB56C" stop-opacity="0.85"/>
+                  </linearGradient>
+                </defs>
+                <ellipse
+                  class="hs-ring-path"
+                  cx="52"
+                  cy="68"
+                  rx="44"
+                  ry="61"
+                  fill="none"
+                  stroke="url(#hsRingGrad)"
+                  stroke-width="2"
+                  stroke-dasharray="7 5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span class="hotspot-spark hs-s1" aria-hidden="true"></span>
+              <span class="hotspot-spark hs-s2" aria-hidden="true"></span>
+              <span class="hotspot-spark hs-s3" aria-hidden="true"></span>
+              <span class="hotspot-chip" id="hotspotChip">
+                <span class="hotspot-chip-dot" aria-hidden="true"></span>
+                <span class="hotspot-chip-text" id="hotspotChipText">点击查看兰纳罗</span>
+              </span>
+            </button>
+          </div>
         </div>
-        <p class="nahida-quote" id="nahidaQuote">风很轻，心流安静流淌着，随时都可以继续哦。</p>
+
+        <!-- Floating Status Pill & Nahida Quote -->
+        <div class="status-overlay">
+          <div class="status-pill">
+            <span class="status-tag" id="statusLabel">心流宁静</span>
+            <span class="status-sep">·</span>
+            <span class="status-detail" id="statusDetail">等待你的下一条指令</span>
+          </div>
+          <p class="nahida-quote" id="nahidaQuote">风很轻，心流安静流淌着，随时都可以继续哦。</p>
+        </div>
+      </section>
+
+      <!-- Manual Pose Preview Bar -->
+      <section class="controls-bar" aria-label="动作切换与预览">
+        <button type="button" class="pose-btn is-selected" data-pose="idle">
+          <span class="pose-icon">🌿</span><span>待机</span>
+        </button>
+        <button type="button" class="pose-btn" data-pose="thinking">
+          <span class="pose-icon">✨</span><span>思考</span>
+        </button>
+        <button type="button" class="pose-btn" data-pose="reading">
+          <span class="pose-icon">📖</span><span>翻书</span>
+        </button>
+        <button type="button" class="pose-btn" data-pose="tool">
+          <span class="pose-icon">🔮</span><span>道具</span>
+        </button>
+        <button type="button" class="pose-btn" data-pose="writing">
+          <span class="pose-icon">✒️</span><span>写字</span>
+        </button>
+        <button type="button" class="pose-btn pose-btn-delegate" data-pose="delegate">
+          <span class="pose-badge" id="delegateBadge" hidden></span>
+          <span class="pose-icon">🌱</span><span>派遣</span>
+        </button>
+      </section>
+
+      <!-- Compact Live Activity Log -->
+      <section class="activity-card">
+        <div class="activity-head">
+          <span>最近心流动态</span>
+          <span class="activity-meta" id="activityMeta">就绪</span>
+        </div>
+        <ul class="activity-list" id="activityList">
+          <li class="activity-empty">发起对话或调用工具后，这里会同步记录纳西妲的响应动作。</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- ==================== DISPATCH OVERVIEW VIEW ==================== -->
+    <section class="view-dispatch" id="dispatchView" aria-label="兰纳罗派遣总览" aria-hidden="true">
+      <!-- Sticky Dispatch Header -->
+      <header class="dispatch-header">
+        <div class="dispatch-nav-row">
+          <button type="button" class="back-btn" id="backToStageBtn">
+            <span aria-hidden="true">←</span>
+            <span>返回纳西妲</span>
+          </button>
+          <div class="dispatch-title-wrap">
+            <h2 class="dispatch-title">兰纳罗派遣总览</h2>
+            <span class="dispatch-live-dot" id="dispatchLiveDot" title="实时同步中"></span>
+          </div>
+        </div>
+
+        <div class="dispatch-counts" id="dispatchCounts" aria-label="派遣状态统计"></div>
+
+        <div class="dispatch-tabs" id="dispatchTabs" role="tablist" aria-label="派遣视图切换" hidden>
+          <button
+            type="button"
+            class="dispatch-tab is-active"
+            id="tabMembersBtn"
+            role="tab"
+            aria-selected="true"
+            aria-controls="dispatchMembersPanel"
+            data-tab="members"
+          >
+            <span>🌱 兰纳罗成员</span>
+            <span class="tab-badge" id="membersTabCount" hidden></span>
+          </button>
+          <button
+            type="button"
+            class="dispatch-tab"
+            id="tabBoardBtn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="dispatchBoardPanel"
+            data-tab="board"
+          >
+            <span>📜 留言板</span>
+            <span class="tab-badge" id="boardTabCount" hidden></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Members Sub-View -->
+      <div class="dispatch-body" id="dispatchMembersPanel" role="tabpanel" aria-labelledby="tabMembersBtn">
+        <div class="swarm-goal-slot" id="swarmGoalSlot" hidden></div>
+        <div class="dispatch-loading" id="dispatchLoading" hidden>
+          <span class="loading-sprout" aria-hidden="true">🌱</span>
+          <span>正在感应梦境中的兰纳罗…</span>
+        </div>
+        <div class="dispatch-empty" id="dispatchEmpty" hidden>
+          <div class="empty-aranara-wrap">
+            <img class="empty-aranara-img" src="/aranara/arafungus" alt="待机中的兰纳罗" draggable="false" />
+          </div>
+          <p class="empty-title">林间微风轻拂，十分安静</p>
+          <p class="empty-desc">当前对话还没有派出兰纳罗呢，发起子代理或 /swarm 后这里会自动同步哦～</p>
+        </div>
+        <div class="aranara-list" id="aranaraList"></div>
+        <div class="system-group-slot" id="systemGroupSlot" hidden></div>
+      </div>
+
+      <!-- Board Sub-View (Swarm Message Board) -->
+      <div class="dispatch-body dispatch-board-panel" id="dispatchBoardPanel" role="tabpanel" aria-labelledby="tabBoardBtn" hidden>
+        <div class="channel-bar" id="channelBar" hidden></div>
+        <div class="board-feed" id="boardFeed"></div>
+        <button type="button" class="board-jump-btn" id="boardJumpBtn" hidden>↓ 回到最新消息</button>
       </div>
     </section>
 
-    <!-- Manual Pose Preview Bar -->
-    <section class="controls-bar" aria-label="动作切换与预览">
-      <button type="button" class="pose-btn is-selected" data-pose="idle">
-        <span class="pose-icon">🌿</span><span>待机</span>
-      </button>
-      <button type="button" class="pose-btn" data-pose="thinking">
-        <span class="pose-icon">✨</span><span>思考</span>
-      </button>
-      <button type="button" class="pose-btn" data-pose="reading">
-        <span class="pose-icon">📖</span><span>翻书</span>
-      </button>
-      <button type="button" class="pose-btn" data-pose="tool">
-        <span class="pose-icon">🔮</span><span>道具</span>
-      </button>
-      <button type="button" class="pose-btn" data-pose="writing">
-        <span class="pose-icon">✒️</span><span>写字</span>
-      </button>
-      <button type="button" class="pose-btn" data-pose="delegate">
-        <span class="pose-icon">🌱</span><span>派遣</span>
-      </button>
-    </section>
-
-    <!-- Compact Live Activity Log -->
-    <section class="activity-card">
-      <div class="activity-head">
-        <span>最近心流动态</span>
-        <span class="activity-meta" id="activityMeta">就绪</span>
-      </div>
-      <ul class="activity-list" id="activityList">
-        <li class="activity-empty">发起对话或调用工具后，这里会同步记录纳西妲的响应动作。</li>
-      </ul>
-    </section>
+    <!-- Subtle Floating Feedback Toast -->
+    <div class="toast-banner" id="toastBanner" role="status" aria-live="polite" hidden></div>
   </main>
 
   <script src="/app.js"></script>
